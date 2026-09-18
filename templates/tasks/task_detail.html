@@ -1,0 +1,188 @@
+{% extends 'base_app.html' %}
+{% load static humanize %}
+
+{% block title %}{{ task.title }} — Task Management System{% endblock %}
+{% block page_title %}Task Details{% endblock %}
+
+{% block app_content %}
+<div class="mb-3">
+    <a href="{% url 'tasks:board' task.project.pk %}" class="btn btn-sm btn-ghost"><i class="fa-solid fa-arrow-left me-1"></i>Back to {{ task.project.name }}</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <!-- Task header -->
+        <div class="section-card mb-4">
+            <div class="p-4">
+                <div class="d-flex justify-content-between align-items-start gap-3">
+                    <div>
+                        <div class="d-flex gap-2 mb-2">
+                            <span class="chip" style="background: {{ task.status_meta.color }}22; color: {{ task.status_meta.color }}"><span class="badge-dot" style="background: {{ task.status_meta.color }}"></span>{{ task.get_status_display }}</span>
+                            <span class="chip priority-{{ task.priority }}" style="background:#f1f5f9;"><i class="fa-solid {{ task.priority_meta.icon }}"></i>{{ task.get_priority_display }}</span>
+                            <span class="chip" style="background: {{ task.category_meta.color }}1a; color: {{ task.category_meta.color }}"><i class="fa-solid {{ task.category_meta.icon }}"></i>{{ task.category }}</span>
+                        </div>
+                        <h2 class="fw-head mb-0">{{ task.title }}</h2>
+                    </div>
+                    {% if can_edit %}
+                    <div class="dropdown">
+                        <button class="btn btn-ghost" data-bs-toggle="dropdown"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+                            <li><a class="dropdown-item" href="{% url 'tasks:task_edit' task.pk %}"><i class="fa-solid fa-pen me-2"></i>Edit</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <form method="post" action="{% url 'tasks:task_delete' task.pk %}" onsubmit="return confirm('Delete this task?');">
+                                    {% csrf_token %}
+                                    <button class="dropdown-item text-danger"><i class="fa-solid fa-trash me-2"></i>Delete</button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                    {% endif %}
+                </div>
+                <hr>
+                <h6 class="text-muted"><i class="fa-solid fa-align-left me-1"></i>Description</h6>
+                <p class="mb-0">{{ task.description|default:"No description provided yet."|linebreaksbr }}</p>
+            </div>
+        </div>
+
+        <!-- AI panel -->
+        <div class="section-card mb-4" style="border:1px solid var(--c-primary);">
+            <div class="card-head" style="background: var(--c-soft);">
+                <h5><span class="ai-orb"><i class="fa-solid fa-robot"></i></span> AI Insights <span class="badge text-bg-light ms-2">{{ ai.confidence }}% confidence</span></h5>
+                <span class="badge text-bg-{% if ai.risk == 'high' %}danger{% elif ai.risk == 'medium' %}warning{% else %}success{% endif %}">{{ ai.risk|capfirst }} risk</span>
+            </div>
+            <div class="p-4">
+                <div class="row g-3 mb-3">
+                    <div class="col-4"><div class="kpi p-3 text-center"><i class="fa-solid fa-flag mb-1" style="color: {{ task.priority_meta.color }}"></i><div class="fw-bold">{{ ai.suggested_priority_label }}</div><small class="text-muted">Suggested priority</small></div></div>
+                    <div class="col-4"><div class="kpi p-3 text-center"><i class="fa-solid fa-tags mb-1 text-primary-c"></i><div class="fw-bold">{{ ai.suggested_category }}</div><small class="text-muted">Detected category</small></div></div>
+                    <div class="col-4"><div class="kpi p-3 text-center"><i class="fa-solid fa-clock mb-1 text-warning"></i><div class="fw-bold">{{ ai.estimated_hours }}h</div><small class="text-muted">Effort estimate</small></div></div>
+                </div>
+                <h6 class="text-muted"><i class="fa-solid fa-lightbulb me-1"></i>Recommendations</h6>
+                <ul class="list-unstyled d-grid gap-2 mb-0">
+                    {% for tip in ai.tips %}
+                    <li class="d-flex gap-2"><i class="fa-solid fa-wand-magic-sparkles text-primary-c mt-1"></i><span>{{ tip }}</span></li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+
+        <!-- Attachments / work submissions -->
+        <div class="section-card mb-4">
+            <div class="card-head"><h5><i class="fa-solid fa-paperclip icon-tile" style="background:#4f46e5"></i> Files &amp; Notes <span class="badge text-bg-light">{{ attachments|length }}</span></h5></div>
+            <div class="p-4">
+                <form method="post" enctype="multipart/form-data" class="mb-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="attachment">
+                    <div class="row g-2">
+                        <div class="col-md-5">
+                            <label class="form-label"><i class="fa-solid fa-upload me-1"></i>Upload a file</label>
+                            {{ attachment_form.file }}
+                        </div>
+                        <div class="col-md-7">
+                            <label class="form-label"><i class="fa-solid fa-pen me-1"></i>Note / update</label>
+                            {{ attachment_form.note }}
+                        </div>
+                    </div>
+                    {% for e in attachment_form.non_field_errors %}<div class="text-danger small mt-2">{{ e }}</div>{% endfor %}
+                    <div class="text-end mt-2"><button class="btn btn-brand btn-sm"><i class="fa-solid fa-plus me-1"></i>Add File / Note</button></div>
+                </form>
+                <div class="d-grid gap-3">
+                    {% for att in attachments %}
+                    <div class="d-flex gap-3 align-items-start p-3 rounded-3 bg-light">
+                        <span class="icon-tile" style="background: var(--c-gradient); flex-shrink:0;"><i class="fa-solid {{ att.icon }}"></i></span>
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="d-flex justify-content-between">
+                                <span class="fw-semibold">{{ att.uploaded_by.display_name }}</span>
+                                <small class="text-muted">{{ att.created_at|naturaltime }}</small>
+                            </div>
+                            {% if att.note %}<div class="mt-1">{{ att.note|linebreaksbr }}</div>{% endif %}
+                            {% if att.file %}
+                                {% if att.is_image %}
+                                <a href="{{ att.file.url }}" target="_blank" class="d-inline-block mt-2"><img src="{{ att.file.url }}" alt="{{ att.filename }}" style="max-height:140px; border-radius:10px; border:1px solid var(--line);"></a>
+                                {% else %}
+                                <a href="{{ att.file.url }}" target="_blank" class="btn btn-sm btn-ghost mt-2"><i class="fa-solid {{ att.icon }} me-1"></i>{{ att.filename }}</a>
+                                {% endif %}
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="empty-state"><i class="fa-solid fa-cloud-arrow-up"></i><p>No files or notes yet. Upload your work or add an update.</p></div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Comments -->
+        <div class="section-card">
+            <div class="card-head"><h5><i class="fa-solid fa-comments icon-tile" style="background:#0ea5e9"></i> Comments <span class="badge text-bg-light">{{ comments|length }}</span></h5></div>
+            <div class="p-4">
+                <form method="post" class="d-flex gap-2 mb-4">
+                    {% csrf_token %}
+                    <img src="{{ user.avatar_url }}" class="avatar avatar-md">
+                    <div class="flex-grow-1">
+                        {{ form.body }}
+                        <div class="text-end mt-2"><button class="btn btn-brand btn-sm"><i class="fa-solid fa-paper-plane me-1"></i>Comment</button></div>
+                    </div>
+                </form>
+                <div class="d-grid gap-3">
+                    {% for c in comments %}
+                    <div class="d-flex gap-2">
+                        <img src="{{ c.author.avatar_url }}" class="avatar avatar-md">
+                        <div class="flex-grow-1">
+                            <div class="bg-light rounded-3 p-3">
+                                <div class="d-flex justify-content-between"><span class="fw-semibold">{{ c.author.display_name }}</span><small class="text-muted">{{ c.created_at|naturaltime }}</small></div>
+                                <div class="mt-1">{{ c.body|linebreaksbr }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="empty-state"><i class="fa-regular fa-comments"></i><p>No comments yet. Start the conversation!</p></div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="col-lg-4">
+        <div class="section-card mb-4">
+            <div class="card-head"><h5><i class="fa-solid fa-circle-info icon-tile bg-gradient-primary"></i> Details</h5></div>
+            <div class="p-4 d-grid gap-3">
+                <div class="d-flex justify-content-between"><span class="text-muted"><i class="fa-solid fa-diagram-project me-2"></i>Project</span><a href="{% url 'tasks:board' task.project.pk %}" class="fw-semibold text-decoration-none">{{ task.project.name }}</a></div>
+                <div class="d-flex justify-content-between align-items-center"><span class="text-muted"><i class="fa-solid fa-user me-2"></i>Assignee</span>
+                    <span>{% if task.assignee %}<img src="{{ task.assignee.avatar_url }}" class="avatar avatar-sm me-1">{{ task.assignee.display_name }}{% else %}<span class="text-muted">Unassigned</span>{% endif %}</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center"><span class="text-muted"><i class="fa-solid fa-pen-clip me-2"></i>Reporter</span>
+                    <span>{% if task.reporter %}{{ task.reporter.display_name }}{% else %}—{% endif %}</span>
+                </div>
+                <div class="d-flex justify-content-between"><span class="text-muted"><i class="fa-regular fa-calendar me-2"></i>Due date</span><span class="{% if task.is_overdue %}text-danger fw-semibold{% endif %}">{{ task.due_date|date:"M d, Y"|default:"—" }}</span></div>
+                <div class="d-flex justify-content-between"><span class="text-muted"><i class="fa-solid fa-hourglass-half me-2"></i>Estimate</span><span>{{ task.estimate_hours }}h</span></div>
+                <div class="d-flex justify-content-between"><span class="text-muted"><i class="fa-solid fa-clock-rotate-left me-2"></i>Created</span><span>{{ task.created_at|date:"M d, Y" }}</span></div>
+                {% if can_edit %}
+                <a href="{% url 'tasks:task_edit' task.pk %}" class="btn btn-brand w-100 mt-2"><i class="fa-solid fa-pen me-1"></i>Edit Task</a>
+                {% else %}
+                <div class="alert alert-info small mb-0 mt-2"><i class="fa-solid fa-circle-info me-1"></i>You can update status on the board, comment, and add files/notes here.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Activity for this task -->
+        <div class="section-card">
+            <div class="card-head"><h5><i class="fa-solid fa-wave-square icon-tile" style="background:#7c3aed"></i> Activity</h5></div>
+            <div class="p-4">
+                <div class="timeline">
+                    {% for a in task.activities.all|slice:":8" %}
+                    <div class="timeline-item">
+                        <span class="dot bg-gradient-primary"><i class="fa-solid {{ a.icon }}"></i></span>
+                        <div class="small"><span class="fw-semibold">{{ a.actor.display_name }}</span> {{ a.verb }}</div>
+                        <small class="text-muted">{{ a.created_at|naturaltime }}</small>
+                    </div>
+                    {% empty %}
+                    <div class="empty-state"><i class="fa-solid fa-bolt"></i><p class="small">No activity yet.</p></div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

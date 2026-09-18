@@ -1,0 +1,64 @@
+{% extends 'base_public.html' %}
+{% load static %}
+
+{% block title %}About Us — Task Management System{% endblock %}
+
+{% block main %}
+<section class="hero py-5">
+    <div class="container py-lg-4 text-center position-relative">
+        <span class="hero-badge mb-3"><i class="fa-solid fa-circle-info" style="color:var(--c-primary)"></i> About Task Management System</span>
+        <h1 class="mb-3">We help teams turn <span class="text-gradient">chaos into clarity</span></h1>
+        <p class="lead text-muted col-lg-8 mx-auto">Task Management System is a modern task management system built to make planning, tracking and shipping work delightful — for solo makers and full teams alike.</p>
+    </div>
+</section>
+
+<section class="py-5">
+    <div class="container py-lg-3">
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-6">
+                <h2 class="section-title mb-3">Our <span class="text-gradient">mission</span></h2>
+                <p class="text-muted">Most task tools are either too simple or overwhelming. We built Task Management System to hit the sweet spot: powerful Kanban boards, real-time analytics and a helpful AI assistant, wrapped in a clean, colorful interface that adapts to who you are.</p>
+                <div class="row g-3 mt-2">
+                    <div class="col-6"><div class="card p-3 card-hover"><i class="fa-solid fa-bolt fa-lg text-warning mb-2"></i><div class="fw-semibold">Fast &amp; responsive</div><small class="text-muted">Works on any device.</small></div></div>
+                    <div class="col-6"><div class="card p-3 card-hover"><i class="fa-solid fa-shield-halved fa-lg text-success mb-2"></i><div class="fw-semibold">Role-based access</div><small class="text-muted">Right tools per role.</small></div></div>
+                    <div class="col-6"><div class="card p-3 card-hover"><i class="fa-solid fa-robot fa-lg text-danger mb-2"></i><div class="fw-semibold">Smart AI</div><small class="text-muted">No API key needed.</small></div></div>
+                    <div class="col-6"><div class="card p-3 card-hover"><i class="fa-solid fa-chart-line fa-lg text-primary mb-2"></i><div class="fw-semibold">Live insights</div><small class="text-muted">Beautiful charts.</small></div></div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="row g-3">
+                    <div class="col-6"><div class="card p-4 text-center bg-gradient-primary text-white"><div class="display-6 fw-bold">99.9%</div><small class="opacity-75">Uptime focus</small></div></div>
+                    <div class="col-6"><div class="card p-4 text-center"><div class="display-6 fw-bold text-gradient">3</div><small class="text-muted">Role themes</small></div></div>
+                    <div class="col-6"><div class="card p-4 text-center"><div class="display-6 fw-bold text-gradient">10+</div><small class="text-muted">Smart features</small></div></div>
+                    <div class="col-6"><div class="card p-4 text-center bg-dark text-white"><div class="display-6 fw-bold">100%</div><small class="opacity-75">Open source</small></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="py-5" style="background: linear-gradient(180deg,#fff,#f4f7fe);">
+    <div class="container py-lg-3">
+        <div class="text-center mb-5">
+            <h2 class="section-title">Meet the <span class="text-gradient">team</span></h2>
+            <p class="text-muted">The people building Task Management System.</p>
+        </div>
+        <div class="row g-4">
+            {% for member in team %}
+            <div class="col-6 col-lg-3">
+                <div class="card card-hover p-4 text-center h-100">
+                    <div class="feature-ico mx-auto" style="background: {{ member.color }}"><i class="fa-solid {{ member.icon }}"></i></div>
+                    <h6 class="mb-0">{{ member.name }}</h6>
+                    <small class="text-muted">{{ member.role }}</small>
+                    <div class="d-flex justify-content-center gap-2 mt-3">
+                        <a href="#" class="text-muted"><i class="fa-brands fa-linkedin"></i></a>
+                        <a href="#" class="text-muted"><i class="fa-brands fa-github"></i></a>
+                        <a href="#" class="text-muted"><i class="fa-brands fa-twitter"></i></a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

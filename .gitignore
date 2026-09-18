@@ -1,0 +1,35 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.Python
+
+# ---- Virtual environment ----
+venv/
+env/
+.venv/
+
+# ---- Django ----
+db.sqlite3
+db.sqlite3-journal
+*.log
+server_out.log
+server_err.log
+
+# ---- User uploads ----
+/media/
+
+# ---- Report build tooling & intermediate artifacts (NOT needed in the repo) ----
+build_report.py
+report_doc.py
+report_sections/
+_report_build/
+
+# ---- Working thumbnail source (README references docs/thumbnail.png instead) ----
+tms_final_thumbnail_1280x720.png
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

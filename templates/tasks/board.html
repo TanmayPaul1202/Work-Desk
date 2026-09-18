@@ -1,0 +1,76 @@
+{% extends 'base_app.html' %}
+{% load static %}
+
+{% block title %}{{ project.name }} — Board{% endblock %}
+{% block page_title %}{{ project.name }} Board{% endblock %}
+
+{% block app_content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div class="d-flex align-items-center gap-3">
+        <span class="icon-tile" style="background: {{ project.color }}; width:52px; height:52px; font-size:1.4rem;"><i class="fa-solid {{ project.icon }}"></i></span>
+        <div>
+            <h2 class="fw-head mb-0">{{ project.name }} <span class="badge text-bg-light align-middle">{{ project.key }}</span></h2>
+            <p class="text-muted mb-0 small">{{ project.description|default:"Drag cards between columns to update status."|truncatewords:18 }}</p>
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        <span class="btn btn-ghost disabled"><i class="fa-solid fa-chart-simple me-1 text-primary-c"></i>{{ project.progress }}% complete</span>
+        {% if user.is_admin or user.is_manager %}
+        <a href="{% url 'tasks:task_create' %}?project={{ project.pk }}" class="btn btn-brand"><i class="fa-solid fa-plus me-1"></i>Add Task</a>
+        {% endif %}
+        {% if user.is_admin or user == project.owner %}
+        <a href="{% url 'tasks:project_edit' project.pk %}" class="btn btn-ghost"><i class="fa-solid fa-gear"></i></a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="alert alert-light border d-flex align-items-center gap-2 mb-3">
+    <i class="fa-solid fa-hand-pointer text-primary-c"></i>
+    <span class="small text-muted">Tip: <strong>drag any card</strong> across columns to update its status — changes save automatically.</span>
+</div>
+
+<div id="kanban" class="board-scroll" data-move-url="{% url 'tasks:task_move' 0 %}">
+    {% for col in columns %}
+    <div class="kanban-col" data-status="{{ col.value }}">
+        <div class="kanban-head">
+            <span class="title"><span class="icon-tile" style="width:30px;height:30px;font-size:.85rem;background: {{ col.meta.color }}"><i class="fa-solid {{ col.meta.icon }}"></i></span>{{ col.label }}</span>
+            <span class="col-count" data-count="{{ col.value }}">{{ col.tasks|length }}</span>
+        </div>
+        <div class="col-body" style="min-height: 60px;">
+            {% for task in col.tasks %}
+            <div class="task-card" data-id="{{ task.pk }}" data-status="{{ task.status }}" style="border-left-color: {{ task.priority_meta.color }}">
+                <div class="d-flex justify-content-between align-items-start">
+                    <span class="tt-wrap d-flex align-items-start gap-2">
+                        <i class="fa-solid fa-grip-vertical drag-handle" title="Drag to move"></i>
+                        <a href="{% url 'tasks:detail' task.pk %}" class="tt text-decoration-none text-body" draggable="false">{{ task.title }}</a>
+                    </span>
+                    <span class="done-check ms-2" style="display: {% if task.status == 'DONE' %}inline-flex{% else %}none{% endif %}; color:#22c55e;"><i class="fa-solid fa-circle-check"></i></span>
+                </div>
+                <div class="task-meta">
+                    <span class="chip" style="background: {{ task.category_meta.color }}1a; color: {{ task.category_meta.color }}"><i class="fa-solid {{ task.category_meta.icon }}"></i>{{ task.category }}</span>
+                    <span class="chip priority-{{ task.priority }}" style="background:#f1f5f9;"><i class="fa-solid {{ task.priority_meta.icon }}"></i>{{ task.get_priority_display }}</span>
+                    {% if task.is_overdue %}<span class="chip" style="background:#fee2e2;color:#dc2626"><i class="fa-solid fa-triangle-exclamation"></i>Overdue</span>{% endif %}
+                    {% if task.attachments.exists %}<span class="chip" style="background:#eef2ff;color:#4f46e5"><i class="fa-solid fa-paperclip"></i>{{ task.attachments.count }}</span>{% endif %}
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-2">
+                    {% if task.due_date %}<small class="text-muted"><i class="fa-regular fa-calendar me-1"></i>{{ task.due_date|date:"M d" }}</small>{% else %}<small class="text-muted">No due date</small>{% endif %}
+                    {% if task.assignee %}<img src="{{ task.assignee.avatar_url }}" class="avatar avatar-sm" title="{{ task.assignee.display_name }}" draggable="false">{% else %}<span class="avatar avatar-sm d-grid" style="place-items:center;color:var(--muted)"><i class="fa-solid fa-user"></i></span>{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+            <div class="col-empty text-center text-muted small py-4" style="display: {% if col.tasks %}none{% else %}block{% endif %};">
+                <i class="fa-solid fa-inbox d-block mb-1" style="font-size:1.5rem;opacity:.4"></i>Drop tasks here
+            </div>
+        </div>
+        {% if user.is_admin or user.is_manager %}
+        <a href="{% url 'tasks:task_create' %}?project={{ project.pk }}&status={{ col.value }}" class="btn btn-sm btn-ghost w-100 mt-2"><i class="fa-solid fa-plus me-1"></i>Add Task</a>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/vendor/Sortable.min.js' %}?v=6"></script>
+<script src="{% static 'js/board.js' %}?v=6"></script>
+{% endblock %}

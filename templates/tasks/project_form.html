@@ -1,0 +1,34 @@
+{% extends 'base_app.html' %}
+{% load static %}
+
+{% block title %}{{ title }} — Task Management System{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block app_content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="section-card">
+            <div class="card-head"><h5><i class="fa-solid fa-diagram-project icon-tile bg-gradient-primary"></i> {{ title }}</h5></div>
+            <div class="p-4">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        <div class="col-md-8"><label class="form-label">Project name</label>{{ form.name }}{% for e in form.name.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+                        <div class="col-md-4"><label class="form-label">Key</label>{{ form.key }}{% for e in form.key.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+                        <div class="col-12"><label class="form-label">Description</label>{{ form.description }}</div>
+                        <div class="col-md-4"><label class="form-label">Status</label>{{ form.status }}</div>
+                        <div class="col-md-4"><label class="form-label">Color</label>{{ form.color }}</div>
+                        <div class="col-md-4"><label class="form-label">Icon <span class="text-muted small">(Font Awesome)</span></label>{{ form.icon }}</div>
+                        <div class="col-md-8"><label class="form-label">Members</label>{{ form.members }}<div class="form-text">Hold Ctrl/Cmd to select multiple.</div></div>
+                        <div class="col-md-4"><label class="form-label">Due date</label>{{ form.due_date }}</div>
+                    </div>
+                    <div class="mt-4 d-flex gap-2">
+                        <button class="btn btn-brand"><i class="fa-solid fa-floppy-disk me-1"></i>Save Project</button>
+                        <a href="{% url 'tasks:project_list' %}" class="btn btn-ghost">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

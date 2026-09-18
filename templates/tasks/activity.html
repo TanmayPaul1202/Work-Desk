@@ -1,0 +1,36 @@
+{% extends 'base_app.html' %}
+{% load static humanize %}
+
+{% block title %}Activity Feed — Task Management System{% endblock %}
+{% block page_title %}Activity Feed{% endblock %}
+
+{% block app_content %}
+<div class="mb-4">
+    <h2 class="fw-head mb-1">Activity Feed</h2>
+    <p class="text-muted mb-0">Every recent change across your workspace, newest first.</p>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="section-card">
+            <div class="p-4">
+                <div class="timeline">
+                    {% for a in activities %}
+                    <div class="timeline-item">
+                        <span class="dot bg-gradient-primary"><i class="fa-solid {{ a.icon }}"></i></span>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <img src="{{ a.actor.avatar_url }}" class="avatar avatar-sm">
+                            <span><span class="fw-semibold">{{ a.actor.display_name }}</span> <span class="text-muted">{{ a.verb }}</span></span>
+                            {% if a.task %}<a href="{% url 'tasks:detail' a.task.pk %}" class="badge text-bg-light text-decoration-none"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i>View task</a>{% endif %}
+                        </div>
+                        <small class="text-muted">{{ a.created_at|naturaltime }} · {{ a.created_at|date:"M d, Y H:i" }}</small>
+                    </div>
+                    {% empty %}
+                    <div class="empty-state"><i class="fa-solid fa-bolt"></i><p>No activity recorded yet.</p></div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

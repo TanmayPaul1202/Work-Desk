@@ -1,0 +1,151 @@
+{% extends 'base_app.html' %}
+{% load static %}
+
+{% block title %}User Management — Task Management System{% endblock %}
+{% block page_title %}User Management{% endblock %}
+
+{% block app_content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <h2 class="fw-head mb-1"><i class="fa-solid fa-users-gear me-2 text-primary-c"></i>User Management</h2>
+        <p class="text-muted mb-0">Create, edit and manage every account in your workspace.</p>
+    </div>
+    <a href="{% url 'accounts:user_create' %}" class="btn btn-brand"><i class="fa-solid fa-user-plus me-1"></i>Add User</a>
+</div>
+
+<!-- Stats -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg">
+        <div class="section-card p-3 h-100">
+            <div class="d-flex align-items-center gap-2 text-muted small"><i class="fa-solid fa-users"></i> Total Users</div>
+            <div class="h3 fw-head mb-0 mt-1">{{ stats.total }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="section-card p-3 h-100">
+            <div class="d-flex align-items-center gap-2 text-muted small"><i class="fa-solid fa-circle-check text-success"></i> Active</div>
+            <div class="h3 fw-head mb-0 mt-1">{{ stats.active }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="section-card p-3 h-100">
+            <div class="d-flex align-items-center gap-2 text-muted small"><i class="fa-solid fa-user-shield" style="color:#e11d48"></i> Admins</div>
+            <div class="h3 fw-head mb-0 mt-1">{{ stats.admins }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="section-card p-3 h-100">
+            <div class="d-flex align-items-center gap-2 text-muted small"><i class="fa-solid fa-user-tie" style="color:#6d28d9"></i> Managers</div>
+            <div class="h3 fw-head mb-0 mt-1">{{ stats.managers }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="section-card p-3 h-100">
+            <div class="d-flex align-items-center gap-2 text-muted small"><i class="fa-solid fa-user-astronaut" style="color:#0d9488"></i> Members</div>
+            <div class="h3 fw-head mb-0 mt-1">{{ stats.members }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="section-card p-3 mb-4">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label"><i class="fa-solid fa-magnifying-glass me-1"></i>Search</label>
+            <input type="search" name="q" value="{{ filters.q }}" class="form-control" placeholder="Search name, username or email…">
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label">Role</label>
+            <select name="role" class="form-select">
+                <option value="">All roles</option>
+                {% for v, l in roles %}<option value="{{ v }}" {% if filters.role == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label">Status</label>
+            <select name="status" class="form-select">
+                <option value="">All</option>
+                <option value="active" {% if filters.status == 'active' %}selected{% endif %}>Active</option>
+                <option value="inactive" {% if filters.status == 'inactive' %}selected{% endif %}>Inactive</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-grid gap-2">
+            <button class="btn btn-brand"><i class="fa-solid fa-filter me-1"></i>Apply</button>
+        </div>
+    </form>
+</div>
+
+<!-- Users table -->
+<div class="section-card">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="text-muted small text-uppercase">
+                <tr>
+                    <th class="ps-4">User</th>
+                    <th>Role</th>
+                    <th class="d-none d-md-table-cell">Contact</th>
+                    <th class="d-none d-lg-table-cell">Tasks</th>
+                    <th>Status</th>
+                    <th class="text-end pe-4">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td class="ps-4">
+                        <div class="d-flex align-items-center gap-2">
+                            <img src="{{ u.avatar_url }}" class="avatar avatar-md" alt="{{ u.display_name }}">
+                            <div>
+                                <div class="fw-semibold">{{ u.display_name }}{% if u == request.user %} <span class="badge text-bg-light">You</span>{% endif %}</div>
+                                <small class="text-muted">@{{ u.username }}{% if u.job_title %} · {{ u.job_title }}{% endif %}</small>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="chip" style="background: {{ u.theme.soft }}; color: {{ u.theme.primary }}; border:1px solid {{ u.theme.primary }}33;">
+                            <i class="fa-solid {{ u.theme.icon }}"></i>{{ u.get_role_display }}
+                        </span>
+                    </td>
+                    <td class="d-none d-md-table-cell">
+                        <div class="small"><i class="fa-regular fa-envelope me-1 text-muted"></i>{{ u.email|default:"—" }}</div>
+                        {% if u.phone %}<div class="small text-muted"><i class="fa-solid fa-phone me-1"></i>{{ u.phone }}</div>{% endif %}
+                    </td>
+                    <td class="d-none d-lg-table-cell">
+                        <span class="fw-semibold">{{ u.assigned_done }}</span><span class="text-muted">/{{ u.assigned_total }}</span>
+                        <div class="text-muted small">completed</div>
+                    </td>
+                    <td>
+                        {% if u.is_active %}
+                        <span class="chip" style="background:#dcfce7;color:#16a34a"><span class="badge-dot" style="background:#16a34a"></span>Active</span>
+                        {% else %}
+                        <span class="chip" style="background:#fee2e2;color:#dc2626"><span class="badge-dot" style="background:#dc2626"></span>Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end pe-4">
+                        <div class="d-inline-flex gap-1">
+                            <a href="{% url 'accounts:user_edit' u.pk %}" class="btn btn-sm btn-ghost" title="Edit"><i class="fa-solid fa-pen"></i></a>
+                            {% if u != request.user %}
+                            <form method="post" action="{% url 'accounts:user_toggle_active' u.pk %}" class="d-inline">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-ghost" title="{% if u.is_active %}Deactivate{% else %}Activate{% endif %}">
+                                    <i class="fa-solid {% if u.is_active %}fa-user-slash text-warning{% else %}fa-user-check text-success{% endif %}"></i>
+                                </button>
+                            </form>
+                            <form method="post" action="{% url 'accounts:user_delete' u.pk %}" class="d-inline"
+                                  onsubmit="return confirm('Delete {{ u.display_name|escapejs }}? This cannot be undone.');">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-ghost text-danger" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6"><div class="empty-state"><i class="fa-solid fa-user-slash"></i><p>No users match your filters.</p></div></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+<p class="text-muted small mt-3"><i class="fa-solid fa-users me-1"></i>{{ users|length }} user{{ users|length|pluralize }} shown</p>
+{% endblock %}

@@ -1,0 +1,229 @@
+﻿{% extends 'base_app.html' %}
+{% load static humanize %}
+
+{% block title %}{{ scope_label }} — Task Management System{% endblock %}
+{% block page_title %}{{ scope_label }}{% endblock %}
+
+{% block app_content %}
+<div class="dash">
+
+<div class="row g-4">
+    <!-- ===== ROW 1 : greeting + KPIs + task status ===== -->
+    <div class="col-xxl-8">
+        <div class="row g-3 h-100">
+            <!-- Greeting + hero metric -->
+            <div class="col-md-5">
+                <div class="d-card p-4 h-100">
+                    <h3 class="fw-head mb-1">Hi, {{ greeting_name }}</h3>
+                    <p class="text-muted small mb-3">{{ today|date:"l, d F Y" }}</p>
+                    <div class="hero-metric">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <span class="small fw-semibold opacity-90">Tasks Completed</span>
+                            <span class="hero-badge"><i class="fa-solid fa-arrow-trend-{% if hero.up %}up{% else %}down{% endif %}"></i> {% if hero.up %}+{% endif %}{{ hero.delta }}%</span>
+                        </div>
+                        <div class="hero-num">{{ hero.value }}</div>
+                        <div class="small opacity-90">of {{ hero.total }} total · {{ hero.rate }}% done</div>
+                    </div>
+                </div>
+            </div>
+            <!-- 3 KPI cards -->
+            <div class="col-md-7">
+                <div class="row g-3 h-100">
+                    {% for kpi in kpis %}
+                    <div class="col-4">
+                        <div class="d-card p-3 h-100 d-flex flex-column">
+                            <span class="kpi-ico"><i class="fa-solid {{ kpi.icon }}"></i></span>
+                            <div class="text-muted small mt-3">{{ kpi.label }}</div>
+                            <div class="kpi-big">{{ kpi.value }}</div>
+                            {% if kpi.delta is not None %}
+                            <span class="kpi-trend {% if kpi.up %}up{% else %}down{% endif %}">
+                                <i class="fa-solid fa-arrow-trend-{% if kpi.up %}up{% else %}down{% endif %}"></i> {% if kpi.up %}+{% endif %}{{ kpi.delta }}%
+                            </span>
+                            <span class="text-muted xsmall mt-1">{{ kpi.sub }}</span>
+                            {% else %}
+                            <span class="kpi-trend neutral"><i class="fa-solid fa-bolt"></i> {{ kpi.sub }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Task Status (Room Availability style) -->
+    <div class="col-xxl-4">
+        <div class="d-card p-4 h-100">
+            <div class="d-flex align-items-center justify-content-between">
+                <h5 class="fw-head mb-0">Task Status</h5>
+                <span class="text-muted"><i class="fa-solid fa-ellipsis"></i></span>
+            </div>
+            <div class="d-flex align-items-end justify-content-between mt-3">
+                <span class="text-muted small">Total All Tasks</span>
+                <span class="fw-head" style="font-size:2rem;line-height:1;">{{ availability.total }}</span>
+            </div>
+            <div class="avail-bars my-3">
+                {% for c in availability.bars %}<span class="bar" style="background:{{ c }}"></span>{% endfor %}
+            </div>
+            <div class="row g-2">
+                {% for seg in availability.legend %}
+                <div class="col-6">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="dot" style="background:{{ seg.color }}"></span>
+                        <span class="fw-bold">{{ seg.count }}</span>
+                        <span class="text-muted small">{{ seg.label }}</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== ROW 2 : trend + weekly + tasks ===== -->
+    <div class="col-xxl-8">
+        <div class="row g-4">
+            <!-- Completion trend area chart -->
+            <div class="col-lg-6">
+                <div class="d-card p-4 h-100">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <h5 class="fw-head mb-0">Completion Trend</h5>
+                        <span class="soft-pill"><i class="fa-regular fa-calendar me-1"></i>Last 6 Months</span>
+                    </div>
+                    <div style="height:240px;"><canvas id="areaChart"></canvas></div>
+                </div>
+            </div>
+            <!-- Weekly activity bars -->
+            <div class="col-lg-6">
+                <div class="d-card p-4 h-100">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <h5 class="fw-head mb-0">Activity Trend</h5>
+                        <span class="soft-pill"><i class="fa-regular fa-calendar me-1"></i>Last 7 Days</span>
+                    </div>
+                    <div class="d-flex gap-3 small mb-2">
+                        <span><span class="dot" style="background:#2f6bff"></span> Completed</span>
+                        <span><span class="dot" style="background:#dbe7ff"></span> Created</span>
+                    </div>
+                    <div style="height:210px;"><canvas id="weekChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tasks checklist -->
+    <div class="col-xxl-4">
+        <div class="d-card p-4 h-100">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h5 class="fw-head mb-0">Tasks</h5>
+                {% if can_add %}
+                <a href="{% url 'tasks:task_create' %}" class="add-btn" title="Add task"><i class="fa-solid fa-plus"></i></a>
+                {% else %}
+                <a href="{% url 'tasks:task_list' %}?mine=1" class="add-btn" title="My tasks"><i class="fa-solid fa-list"></i></a>
+                {% endif %}
+            </div>
+            <div class="d-grid gap-2">
+                {% for t in active_tasks %}
+                <a href="{% url 'tasks:detail' t.pk %}" class="task-row">
+                    <span class="check {% if t.status == 'DONE' %}done{% endif %}"><i class="fa-solid fa-check"></i></span>
+                    <span class="flex-grow-1 min-w-0">
+                        <span class="tt d-block text-truncate">{{ t.title }}</span>
+                        <span class="text-muted xsmall">{% if t.due_date %}{{ t.due_date|date:"M d, Y" }}{% else %}{{ t.project.name }}{% endif %}</span>
+                    </span>
+                </a>
+                {% empty %}
+                <div class="empty-state"><i class="fa-solid fa-clipboard-check"></i><p>No open tasks. Great work!</p></div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== ROW 3 : category + rating + activity ===== -->
+    <!-- Tasks by category (donut) -->
+    <div class="col-lg-4">
+        <div class="d-card p-4 h-100">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <h5 class="fw-head mb-0">Tasks by Category</h5>
+                <span class="text-muted"><i class="fa-solid fa-ellipsis"></i></span>
+            </div>
+            <div class="row align-items-center">
+                <div class="col-5">
+                    <div class="donut-wrap">
+                        <canvas id="categoryChart"></canvas>
+                        <span class="donut-center"><i class="fa-solid fa-layer-group"></i></span>
+                    </div>
+                </div>
+                <div class="col-7">
+                    <div class="d-grid gap-2">
+                        {% for row in category_rows %}
+                        <div>
+                            <div class="d-flex justify-content-between xsmall mb-1">
+                                <span class="fw-semibold text-truncate">{{ row.label }}</span>
+                                <span class="text-muted">{{ row.pct }}%</span>
+                            </div>
+                            <div class="mini-bar"><span style="width:{{ row.pct }}%;background:{{ row.color }}"></span></div>
+                        </div>
+                        {% empty %}
+                        <p class="text-muted small mb-0">No tasks yet.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Overall progress (gauge + bars) -->
+    <div class="col-lg-4">
+        <div class="d-card p-4 h-100">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <h5 class="fw-head mb-0">Overall Progress</h5>
+                <span class="text-muted"><i class="fa-solid fa-ellipsis"></i></span>
+            </div>
+            <div class="gauge-wrap">
+                <canvas id="gaugeChart"></canvas>
+                <div class="gauge-center">
+                    <div class="gauge-num">{{ completion_rate }}%</div>
+                    <div class="text-muted xsmall">Completion</div>
+                </div>
+            </div>
+            <div class="d-grid gap-2 mt-2">
+                {% for row in rating_bars %}
+                <div class="d-flex align-items-center gap-2">
+                    <span class="rate-label text-truncate"><i class="fa-solid {{ row.icon }} me-1" style="color:{{ row.color }}"></i>{{ row.label }}</span>
+                    <div class="mini-bar flex-grow-1"><span style="width:{{ row.pct }}%;background:{{ row.color }}"></span></div>
+                    <span class="fw-bold xsmall">{{ row.pct }}%</span>
+                </div>
+                {% empty %}
+                <p class="text-muted small mb-0">No projects to rank yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent activity -->
+    <div class="col-lg-4">
+        <div class="d-card p-4 h-100">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h5 class="fw-head mb-0">Recent Activities</h5>
+                <a href="{% url 'tasks:activity' %}" class="soft-pill">View all</a>
+            </div>
+            <div class="timeline">
+                {% for a in recent_activity %}
+                <div class="timeline-item">
+                    <span class="dot-ico"><i class="fa-solid {{ a.icon }}"></i></span>
+                    <div><span class="fw-semibold">{{ a.actor.display_name }}</span> <span class="text-muted">{{ a.verb }}</span>
+                        <div><small class="text-muted">{{ a.created_at|naturaltime }}</small></div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="empty-state"><i class="fa-solid fa-bolt"></i><p>No activity yet.</p></div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+</div>{# /.dash #}
+
+<script id="charts-data" type="application/json">{{ charts_json|safe }}</script>
+{% endblock %}
+
+{% block extra_js %}{% include 'dashboard/_chart_scripts.html' %}{% endblock %}

@@ -1,0 +1,115 @@
+{% extends 'base_app.html' %}
+{% load static %}
+
+{% block title %}{% if mode == 'create' %}Add User{% else %}Edit User{% endif %} — Task Management System{% endblock %}
+{% block page_title %}{% if mode == 'create' %}Add User{% else %}Edit User{% endif %}{% endblock %}
+
+{% block app_content %}
+<div class="d-flex align-items-center gap-2 mb-4">
+    <a href="{% url 'accounts:user_list' %}" class="btn btn-ghost btn-sm"><i class="fa-solid fa-arrow-left"></i></a>
+    <div>
+        <h2 class="fw-head mb-0">
+            {% if mode == 'create' %}<i class="fa-solid fa-user-plus me-2 text-primary-c"></i>Add a new user{% else %}<i class="fa-solid fa-user-pen me-2 text-primary-c"></i>Edit {{ target.display_name }}{% endif %}
+        </h2>
+        <p class="text-muted mb-0">{% if mode == 'create' %}Create an account and assign a role.{% else %}Update details, role and account access.{% endif %}</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="section-card p-4">
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                <div class="row g-3">
+                    {% if mode == 'create' %}
+                    <div class="col-md-6">
+                        <label class="form-label">Username</label>
+                        {{ form.username }}
+                        {% for e in form.username.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    {% endif %}
+                    <div class="col-md-6">
+                        <label class="form-label">First name</label>
+                        {{ form.first_name }}
+                        {% for e in form.first_name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Last name</label>
+                        {{ form.last_name }}
+                        {% for e in form.last_name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Email</label>
+                        {{ form.email }}
+                        {% for e in form.email.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Role</label>
+                        {{ form.role }}
+                        {% for e in form.role.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Job title</label>
+                        {{ form.job_title }}
+                        {% for e in form.job_title.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+
+                    {% if mode == 'edit' %}
+                    <div class="col-md-6">
+                        <label class="form-label">Phone</label>
+                        {{ form.phone }}
+                        {% for e in form.phone.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check form-switch">
+                            {{ form.is_active }}
+                            <label class="form-check-label" for="{{ form.is_active.id_for_label }}">Account is active (can log in)</label>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    {% if mode == 'create' %}
+                    <div class="col-md-6">
+                        <label class="form-label">Password</label>
+                        {{ form.password1 }}
+                        {% for e in form.password1.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Confirm password</label>
+                        {{ form.password2 }}
+                        {% for e in form.password2.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex gap-2 mt-4">
+                    <button type="submit" class="btn btn-brand"><i class="fa-solid fa-floppy-disk me-1"></i>{% if mode == 'create' %}Create user{% else %}Save changes{% endif %}</button>
+                    <a href="{% url 'accounts:user_list' %}" class="btn btn-ghost">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="section-card p-4">
+            <h5 class="fw-head"><i class="fa-solid fa-circle-info me-2 text-primary-c"></i>Roles explained</h5>
+            <div class="d-flex gap-2 align-items-start mt-3">
+                <span class="icon-tile" style="background:#e11d48;width:34px;height:34px;font-size:.8rem"><i class="fa-solid fa-user-shield"></i></span>
+                <div><div class="fw-semibold">Administrator</div><small class="text-muted">Full control: users, all projects, system settings.</small></div>
+            </div>
+            <div class="d-flex gap-2 align-items-start mt-3">
+                <span class="icon-tile" style="background:#6d28d9;width:34px;height:34px;font-size:.8rem"><i class="fa-solid fa-user-tie"></i></span>
+                <div><div class="fw-semibold">Project Manager</div><small class="text-muted">Creates projects, assigns tasks, tracks the team.</small></div>
+            </div>
+            <div class="d-flex gap-2 align-items-start mt-3">
+                <span class="icon-tile" style="background:#0d9488;width:34px;height:34px;font-size:.8rem"><i class="fa-solid fa-user-astronaut"></i></span>
+                <div><div class="fw-semibold">Team Member</div><small class="text-muted">Works on assigned tasks, comments, uploads files.</small></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

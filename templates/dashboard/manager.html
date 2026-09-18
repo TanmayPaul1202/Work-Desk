@@ -1,0 +1,125 @@
+{% extends 'base_app.html' %}
+{% load static humanize %}
+
+{% block title %}Manager Dashboard — Task Management System{% endblock %}
+{% block page_title %}Manager Dashboard{% endblock %}
+
+{% block app_content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <h2 class="fw-head mb-1">Team overview, {{ user.first_name|default:user.username }} 📊</h2>
+        <p class="text-muted mb-0">Track your team's performance, workload and project health.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'tasks:project_create' %}" class="btn btn-ghost"><i class="fa-solid fa-folder-plus me-1"></i> New Project</a>
+        <a href="{% url 'tasks:task_create' %}" class="btn btn-brand"><i class="fa-solid fa-plus me-1"></i> Assign Task</a>
+    </div>
+</div>
+
+{% include 'dashboard/_kpis.html' %}
+
+<!-- Top performer highlight -->
+{% if top_performer %}
+<div class="card border-0 rounded-2xl text-white bg-gradient-primary p-4 mb-4 d-flex flex-row align-items-center gap-3" style="box-shadow: var(--shadow);">
+    <i class="fa-solid fa-trophy" style="font-size:2.2rem;"></i>
+    <div class="flex-grow-1">
+        <div class="small text-uppercase opacity-75 fw-semibold">Top performer this period</div>
+        <div class="fw-head fs-4">{{ top_performer.user.display_name }}</div>
+    </div>
+    <div class="text-end"><div class="fw-head fs-3">{{ top_performer.done }}</div><small class="opacity-75">tasks completed · {{ top_performer.rate }}%</small></div>
+    <img src="{{ top_performer.user.avatar_url }}" class="avatar avatar-lg d-none d-md-block">
+</div>
+{% endif %}
+
+<div class="row g-4">
+    <!-- Trend -->
+    <div class="col-lg-8">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-chart-line icon-tile" style="background:#8b5cf6"></i> Completion Trend</h5><span class="soft-chip px-3 py-1 rounded-pill small fw-semibold">Last 14 days</span></div>
+            <div class="p-3" style="height: 280px;"><canvas id="trendChart"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-chart-pie icon-tile" style="background:#0ea5e9"></i> By Status</h5></div>
+            <div class="p-3" style="height: 280px;"><canvas id="statusChart"></canvas></div>
+        </div>
+    </div>
+
+    <!-- Team performance table -->
+    <div class="col-lg-7">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-ranking-star icon-tile bg-gradient-primary"></i> Team Performance</h5></div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="text-muted small text-uppercase"><tr><th class="ps-4">Member</th><th>Done</th><th>Open</th><th>Overdue</th><th class="pe-4" style="min-width:130px;">Completion</th></tr></thead>
+                    <tbody>
+                        {% for row in team_perf %}
+                        <tr>
+                            <td class="ps-4"><div class="d-flex align-items-center gap-2"><img src="{{ row.user.avatar_url }}" class="avatar avatar-sm"><div><div class="fw-semibold">{{ row.user.display_name }}</div><small class="text-muted">{{ row.user.job_title|default:"Team Member" }}</small></div></div></td>
+                            <td><span class="fw-semibold text-success">{{ row.done }}</span></td>
+                            <td>{{ row.open }}</td>
+                            <td>{% if row.overdue %}<span class="text-danger fw-semibold">{{ row.overdue }}</span>{% else %}0{% endif %}</td>
+                            <td class="pe-4"><div class="d-flex align-items-center gap-2"><div class="progress flex-grow-1"><div class="progress-bar" style="width: {{ row.rate }}%"></div></div><small class="text-muted">{{ row.rate }}%</small></div></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5"><div class="empty-state"><i class="fa-solid fa-users"></i><p>No team members yet.</p></div></td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Workload -->
+    <div class="col-lg-5">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-people-group icon-tile" style="background:#6366f1"></i> Workload Balance</h5><span class="badge text-bg-light">avg {{ workload.average }}</span></div>
+            <div class="p-3" style="height: 210px;"><canvas id="workloadChart"></canvas></div>
+            <div class="px-3 pb-3"><div class="alert alert-info mb-0 d-flex gap-2 align-items-center"><i class="fa-solid fa-lightbulb"></i><div class="small">{{ workload.suggestion }}</div></div></div>
+        </div>
+    </div>
+
+    <!-- Project health + priority -->
+    <div class="col-lg-7">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-heart-pulse icon-tile" style="background:#e11d48"></i> Project Health</h5><a href="{% url 'tasks:project_list' %}" class="btn btn-sm btn-soft">All projects</a></div>
+            <div class="p-4 d-grid gap-3">
+                {% for row in project_health %}
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <a href="{% url 'tasks:board' row.project.pk %}" class="fw-semibold text-decoration-none text-body"><i class="fa-solid {{ row.project.icon }} me-2" style="color: {{ row.project.color }}"></i>{{ row.project.name }}</a>
+                        <span class="badge text-bg-{{ row.health.tone }}">{{ row.health.label }} · {{ row.health.score }}</span>
+                    </div>
+                    <div class="progress"><div class="progress-bar" style="width: {{ row.health.score }}%"></div></div>
+                </div>
+                {% empty %}<div class="empty-state"><i class="fa-solid fa-folder-open"></i><p>No projects yet.</p></div>{% endfor %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-flag icon-tile" style="background:#f59e0b"></i> Tasks by Priority</h5></div>
+            <div class="p-3" style="height: 240px;"><canvas id="priorityChart"></canvas></div>
+        </div>
+    </div>
+
+    <!-- Activity -->
+    <div class="col-12">
+        <div class="section-card">
+            <div class="card-head"><h5><i class="fa-solid fa-wave-square icon-tile" style="background:#7c3aed"></i> Team Activity</h5><a href="{% url 'tasks:activity' %}" class="btn btn-sm btn-soft">View all</a></div>
+            <div class="p-4"><div class="timeline">
+                {% for a in recent_activity %}
+                <div class="timeline-item"><span class="dot bg-gradient-primary"><i class="fa-solid {{ a.icon }}"></i></span>
+                    <div><span class="fw-semibold">{{ a.actor.display_name }}</span> <span class="text-muted">{{ a.verb }}</span></div>
+                    <small class="text-muted">{{ a.created_at|naturaltime }}</small></div>
+                {% empty %}<div class="empty-state"><i class="fa-solid fa-bolt"></i><p>No activity yet.</p></div>{% endfor %}
+            </div></div>
+        </div>
+    </div>
+</div>
+
+<script id="charts-data" type="application/json">{{ charts_json|safe }}</script>
+{% endblock %}
+
+{% block extra_js %}{% include 'dashboard/_chart_scripts.html' %}{% endblock %}

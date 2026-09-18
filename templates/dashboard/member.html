@@ -1,0 +1,138 @@
+{% extends 'base_app.html' %}
+{% load static humanize %}
+
+{% block title %}My Workspace — Task Management System{% endblock %}
+{% block page_title %}My Workspace{% endblock %}
+
+{% block app_content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <h2 class="fw-head mb-1">Hi {{ user.first_name|default:user.username }} 👋 here's your day</h2>
+        <p class="text-muted mb-0">Your assigned work, deadlines and progress — all in one place.</p>
+    </div>
+    <span class="role-chip" style="background:var(--c-soft); color:var(--c-primary-dark)"><i class="fa-solid fa-user-astronaut"></i> Team Member</span>
+</div>
+
+{% include 'dashboard/_kpis.html' %}
+
+<div class="row g-4">
+    <!-- My progress ring + trend -->
+    <div class="col-lg-4">
+        <div class="section-card h-100 text-center">
+            <div class="card-head justify-content-center"><h5><i class="fa-solid fa-gauge-high icon-tile bg-gradient-primary"></i> My Completion</h5></div>
+            <div class="p-4">
+                <div class="position-relative d-inline-block my-2">
+                    <svg width="160" height="160" viewBox="0 0 160 160">
+                        <circle cx="80" cy="80" r="66" fill="none" stroke="#eef2f7" stroke-width="16"/>
+                        <circle cx="80" cy="80" r="66" fill="none" stroke="var(--c-primary)" stroke-width="16"
+                                stroke-linecap="round" stroke-dasharray="{{ completion_rate|floatformat:0 }} 100"
+                                pathLength="100" transform="rotate(-90 80 80)"/>
+                    </svg>
+                    <div class="position-absolute top-50 start-50 translate-middle">
+                        <div class="fw-head" style="font-size:2rem; color:var(--c-primary-dark)">{{ completion_rate }}%</div>
+                        <small class="text-muted">done</small>
+                    </div>
+                </div>
+                <p class="text-muted mb-0">Keep it up — every task moved to <strong>Done</strong> boosts this ring.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- My task activity trend -->
+    <div class="col-lg-8">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-chart-line icon-tile" style="background:#0d9488"></i> My Task Activity</h5><span class="soft-chip px-3 py-1 rounded-pill small fw-semibold">Last 14 days</span></div>
+            <div class="p-3" style="height: 270px;"><canvas id="trendChart"></canvas></div>
+        </div>
+    </div>
+
+    <!-- My tasks -->
+    <div class="col-lg-7">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-list-check icon-tile bg-gradient-primary"></i> My Active Tasks</h5><a href="{% url 'tasks:task_list' %}?mine=1" class="btn btn-sm btn-soft">View all</a></div>
+            <div class="p-2">
+                {% for task in my_tasks %}
+                <a href="{% url 'tasks:detail' task.pk %}" class="d-flex align-items-center gap-3 p-3 rounded-3 hoverable-row text-body text-decoration-none">
+                    <span class="icon-tile" style="background: {{ task.priority_meta.color }}"><i class="fa-solid {{ task.priority_meta.icon }}"></i></span>
+                    <div class="flex-grow-1 min-w-0">
+                        <div class="fw-semibold text-truncate">{{ task.title }}</div>
+                        <div class="small text-muted"><i class="fa-solid {{ task.category_meta.icon }} me-1"></i>{{ task.category }} · {{ task.project.key }}</div>
+                    </div>
+                    <span class="chip" style="background: {{ task.status_meta.color }}22; color: {{ task.status_meta.color }}"><span class="badge-dot" style="background: {{ task.status_meta.color }}"></span>{{ task.get_status_display }}</span>
+                    {% if task.due_date %}<span class="small {% if task.is_overdue %}text-danger fw-semibold{% else %}text-muted{% endif %} d-none d-md-inline"><i class="fa-regular fa-calendar me-1"></i>{{ task.due_date|date:"M d" }}</span>{% endif %}
+                </a>
+                {% empty %}
+                <div class="empty-state"><i class="fa-solid fa-mug-hot"></i><p>Nothing assigned right now. Enjoy the calm! ☕</p></div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Status split + upcoming -->
+    <div class="col-lg-5">
+        <div class="section-card mb-4">
+            <div class="card-head"><h5><i class="fa-solid fa-chart-pie icon-tile" style="background:#0ea5e9"></i> My Tasks by Status</h5></div>
+            <div class="p-3" style="height: 200px;"><canvas id="statusChart"></canvas></div>
+        </div>
+        <div class="section-card">
+            <div class="card-head"><h5><i class="fa-solid fa-calendar-day icon-tile" style="background:#f59e0b"></i> Upcoming Deadlines</h5></div>
+            <div class="p-2">
+                {% for task in upcoming %}
+                <a href="{% url 'tasks:detail' task.pk %}" class="d-flex align-items-center gap-3 p-2 px-3 rounded-3 hoverable-row text-body text-decoration-none">
+                    <span class="text-center" style="width:44px;"><span class="fw-head d-block" style="color:var(--c-primary)">{{ task.due_date|date:"d" }}</span><small class="text-muted text-uppercase">{{ task.due_date|date:"M" }}</small></span>
+                    <div class="flex-grow-1 min-w-0"><div class="fw-semibold text-truncate">{{ task.title }}</div><small class="text-muted">{{ task.project.key }}</small></div>
+                    {% if task.is_overdue %}<span class="badge text-bg-danger">Overdue</span>{% endif %}
+                </a>
+                {% empty %}
+                <div class="empty-state"><i class="fa-regular fa-calendar-check"></i><p>No upcoming deadlines. 🎉</p></div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Standup + my activity -->
+    <div class="col-lg-6">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-mug-hot icon-tile" style="background:#f59e0b"></i> My Daily Standup</h5><button class="btn btn-sm btn-soft" data-copy="#standup-text"><i class="fa-solid fa-copy me-1"></i>Copy</button></div>
+            <div class="p-4"><pre id="standup-text" class="bg-light rounded-3 p-3 mb-0" style="white-space: pre-wrap; font-family: var(--font-body); font-size:.9rem;">{{ standup }}</pre></div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-wave-square icon-tile" style="background:#7c3aed"></i> My Recent Activity</h5></div>
+            <div class="p-4"><div class="timeline">
+                {% for a in recent_activity %}
+                <div class="timeline-item"><span class="dot bg-gradient-primary"><i class="fa-solid {{ a.icon }}"></i></span>
+                    <div class="small">You {{ a.verb }}</div><small class="text-muted">{{ a.created_at|naturaltime }}</small></div>
+                {% empty %}
+                <div class="empty-state"><i class="fa-solid fa-bolt"></i><p class="small">No activity yet.</p></div>
+                {% endfor %}
+            </div></div>
+        </div>
+    </div>
+
+    <!-- My projects -->
+    <div class="col-12">
+        <h5 class="fw-head mb-3"><i class="fa-solid fa-diagram-project me-2 text-primary-c"></i>My Projects</h5>
+        <div class="row g-3">
+            {% for p in projects %}
+            <div class="col-md-6 col-xl-4">
+                <a href="{% url 'tasks:board' p.pk %}" class="card card-hover p-3 h-100 text-body text-decoration-none">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <span class="icon-tile" style="background: {{ p.color }}; width:44px; height:44px;"><i class="fa-solid {{ p.icon }}"></i></span>
+                        <div class="min-w-0"><div class="fw-semibold text-truncate">{{ p.name }}</div><small class="text-muted">{{ p.completed }}/{{ p.total }} done</small></div>
+                    </div>
+                    <div class="progress"><div class="progress-bar" style="width: {{ p.progress }}%"></div></div>
+                </a>
+            </div>
+            {% empty %}
+            <div class="col-12"><div class="empty-state card p-4"><i class="fa-solid fa-folder-open"></i><p class="mb-0">You're not part of any project yet.</p></div></div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script id="charts-data" type="application/json">{{ charts_json|safe }}</script>
+{% endblock %}
+
+{% block extra_js %}{% include 'dashboard/_chart_scripts.html' %}{% endblock %}

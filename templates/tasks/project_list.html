@@ -1,0 +1,55 @@
+{% extends 'base_app.html' %}
+{% load static %}
+
+{% block title %}Projects — Task Management System{% endblock %}
+{% block page_title %}Projects{% endblock %}
+
+{% block app_content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <h2 class="fw-head mb-1">Projects</h2>
+        <p class="text-muted mb-0">All the projects you can access, with live progress.</p>
+    </div>
+    {% if can_manage %}
+    <a href="{% url 'tasks:project_create' %}" class="btn btn-brand"><i class="fa-solid fa-folder-plus me-1"></i> New Project</a>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    {% for p in projects %}
+    <div class="col-md-6 col-xl-4">
+        <div class="card card-hover h-100 overflow-hidden">
+            <div class="p-3 text-white" style="background: {{ p.color }};">
+                <div class="d-flex justify-content-between align-items-start">
+                    <span class="icon-tile" style="background: rgba(255,255,255,.22); width:48px; height:48px; font-size:1.3rem;"><i class="fa-solid {{ p.icon }}"></i></span>
+                    <span class="badge text-bg-light">{{ p.get_status_display }}</span>
+                </div>
+                <h5 class="fw-head mt-3 mb-0">{{ p.name }}</h5>
+                <small class="opacity-75">{{ p.key }}</small>
+            </div>
+            <div class="p-3">
+                <p class="text-muted small mb-3" style="min-height:38px;">{{ p.description|default:"No description provided."|truncatewords:16 }}</p>
+                <div class="d-flex justify-content-between small mb-1"><span class="fw-semibold">{{ p.completed }}/{{ p.total }} tasks</span><span class="text-muted">{{ p.progress }}%</span></div>
+                <div class="progress mb-3"><div class="progress-bar" style="width: {{ p.progress }}%"></div></div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center">
+                        {% for m in p.members.all|slice:":4" %}
+                        <img src="{{ m.avatar_url }}" class="avatar avatar-sm" style="margin-left: {% if not forloop.first %}-10px{% endif %}; border:2px solid #fff;" title="{{ m.display_name }}">
+                        {% endfor %}
+                    </div>
+                    <a href="{% url 'tasks:board' p.pk %}" class="btn btn-sm btn-soft"><i class="fa-solid fa-table-columns me-1"></i>Open Board</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="empty-state card p-5">
+            <i class="fa-solid fa-folder-open"></i>
+            <p class="mb-3">No projects to show yet.</p>
+            {% if can_manage %}<a href="{% url 'tasks:project_create' %}" class="btn btn-brand"><i class="fa-solid fa-plus me-1"></i>Create a project</a>{% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

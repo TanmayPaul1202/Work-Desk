@@ -1,0 +1,129 @@
+{% extends 'base_app.html' %}
+{% load static %}
+
+{% block title %}AI Assistant — Task Management System{% endblock %}
+{% block page_title %}AI Assistant{% endblock %}
+
+{% block app_content %}
+<!-- Hero -->
+<div class="section-card mb-4 overflow-hidden">
+    <div class="p-4 p-lg-5 text-white bg-gradient-primary position-relative">
+        <div class="row align-items-center">
+            <div class="col-lg-8">
+                <span class="ai-orb mb-3" style="background: rgba(255,255,255,.2)"><i class="fa-solid fa-robot"></i></span>
+                <h2 class="fw-head mb-2">Your built-in AI Assistant</h2>
+                <p class="opacity-75 mb-0">Smart suggestions powered by on-device heuristics — <strong>no API key, no cost, fully private.</strong> Try the live analyzer below.</p>
+            </div>
+            <div class="col-lg-4 text-lg-end d-none d-lg-block">
+                <i class="fa-solid fa-wand-magic-sparkles" style="font-size:5rem; opacity:.3"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Feature tiles -->
+<div class="row g-3 mb-4">
+    {% for f in features %}
+    <div class="col-6 col-lg-3">
+        <div class="card card-hover p-4 h-100 text-center">
+            <div class="feature-ico mx-auto" style="background: {{ f.color }}"><i class="fa-solid {{ f.icon }}"></i></div>
+            <h6 class="mb-1">{{ f.title }}</h6>
+            <small class="text-muted">{{ f.text }}</small>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="row g-4">
+    <!-- Live analyzer -->
+    <div class="col-lg-7">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-flask icon-tile bg-gradient-primary"></i> Live Task Analyzer</h5></div>
+            <div class="p-4">
+                <label class="form-label">Task title</label>
+                <input type="text" id="an-title" class="form-control form-control-lg mb-3" placeholder="e.g. Fix urgent login bug before Friday">
+                <label class="form-label">Description <span class="text-muted">(optional)</span></label>
+                <textarea id="an-desc" class="form-control mb-3" rows="3" placeholder="Add details like 'redesign the responsive dashboard'…"></textarea>
+                <button id="an-run" class="btn btn-brand"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>Analyze</button>
+
+                <div id="an-result" class="row g-3 mt-3 d-none">
+                    <div class="col-6 col-md-3"><div class="kpi p-3 text-center"><i class="fa-solid fa-flag mb-1 text-warning"></i><div class="fw-bold" id="an-priority">—</div><small class="text-muted">Priority</small></div></div>
+                    <div class="col-6 col-md-3"><div class="kpi p-3 text-center"><i class="fa-solid fa-tags mb-1 text-primary-c"></i><div class="fw-bold" id="an-category">—</div><small class="text-muted">Category</small></div></div>
+                    <div class="col-6 col-md-3"><div class="kpi p-3 text-center"><i class="fa-solid fa-clock mb-1 text-info"></i><div class="fw-bold" id="an-hours">—</div><small class="text-muted">Effort</small></div></div>
+                    <div class="col-6 col-md-3"><div class="kpi p-3 text-center"><i class="fa-regular fa-calendar mb-1 text-success"></i><div class="fw-bold" id="an-due">—</div><small class="text-muted">Due date</small></div></div>
+                </div>
+                <div class="alert alert-info small mt-3 mb-0"><i class="fa-solid fa-lightbulb me-1"></i>Tip: include words like “urgent”, “api”, “design”, or dates like “tomorrow” / “next friday”.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Standup -->
+    <div class="col-lg-5">
+        <div class="section-card h-100">
+            <div class="card-head">
+                <h5><i class="fa-solid fa-mug-hot icon-tile" style="background:#f59e0b"></i> Your Daily Standup</h5>
+                <button class="btn btn-sm btn-soft" data-copy="#standup-text"><i class="fa-solid fa-copy me-1"></i>Copy</button>
+            </div>
+            <div class="p-4">
+                <pre id="standup-text" class="bg-light rounded-3 p-3 mb-0" style="white-space: pre-wrap; font-family: var(--font-body); font-size:.9rem;">{{ standup }}</pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- Workload -->
+    <div class="col-12">
+        <div class="section-card">
+            <div class="card-head"><h5><i class="fa-solid fa-people-group icon-tile" style="background:#6366f1"></i> Smart Workload Balancing</h5></div>
+            <div class="p-4">
+                <div class="alert alert-info d-flex gap-2 align-items-center"><i class="fa-solid fa-robot"></i><div>{{ workload.suggestion }}</div></div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="text-muted small text-uppercase"><tr><th>Member</th><th>Open tasks</th><th>Load score</th><th>Status</th></tr></thead>
+                        <tbody>
+                            {% for row in workload.rows %}
+                            <tr>
+                                <td><img src="{{ row.user.avatar_url }}" class="avatar avatar-sm me-2">{{ row.user.display_name }}</td>
+                                <td>{{ row.open }}</td>
+                                <td><div class="progress" style="width:120px;"><div class="progress-bar" style="width: {{ row.load }}0%"></div></div></td>
+                                <td><span class="badge text-bg-{{ row.status.1 }}">{{ row.status.0 }}</span></td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="4"><div class="empty-state"><i class="fa-solid fa-users"></i><p>No members to analyze yet.</p></div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function () {
+        const url = "{% url 'ai_assistant:analyze' %}";
+        const btn = document.getElementById("an-run");
+        const box = document.getElementById("an-result");
+        function run() {
+            const title = document.getElementById("an-title").value.trim();
+            const desc = document.getElementById("an-desc").value;
+            if (!title) { return; }
+            const body = new URLSearchParams();
+            body.append("title", title);
+            body.append("description", desc);
+            fetch(url, { method: "POST", headers: { "X-CSRFToken": getCookie("csrftoken"), "Content-Type": "application/x-www-form-urlencoded" }, body: body.toString() })
+                .then((r) => r.json())
+                .then((d) => {
+                    box.classList.remove("d-none");
+                    document.getElementById("an-priority").textContent = d.priority_label;
+                    document.getElementById("an-category").textContent = d.category;
+                    document.getElementById("an-hours").textContent = d.estimated_hours + "h";
+                    document.getElementById("an-due").textContent = d.due_date || "—";
+                });
+        }
+        btn.addEventListener("click", run);
+        document.getElementById("an-title").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); run(); } });
+    })();
+</script>
+{% endblock %}

@@ -1,0 +1,107 @@
+﻿{% extends 'base_public.html' %}
+{% load static %}
+
+{% block title %}Task Management System — Plan, Track, Ship{% endblock %}
+
+{% block main %}
+<!-- ===================== HERO ===================== -->
+<section class="home-hero">
+    <div class="container">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-6">
+                <span class="home-eyebrow"><i class="fa-solid fa-bolt" style="color:#d4e100"></i> Built with Django · AI inside</span>
+                <h1 class="home-title">Plan. <span class="c-blue">Track.</span> <span class="c-teal">Ship.</span></h1>
+                <p class="home-sub mb-4">A colorful task manager with Kanban boards, live analytics and a built-in AI assistant.</p>
+                <div class="d-flex flex-wrap gap-3">
+                    <a href="{% url 'accounts:signup' %}" class="btn-brut"><i class="fa-solid fa-rocket"></i> Get Started</a>
+                    <a href="{% url 'accounts:login' %}" class="btn-brut alt"><i class="fa-solid fa-play"></i> Live Demo</a>
+                </div>
+                <div class="row g-3 mt-4">
+                    <div class="col-auto"><div class="home-stat"><div class="n c-violet">{{ stats.projects|default:"12" }}+</div><div class="small text-muted fw-semibold">Projects</div></div></div>
+                    <div class="col-auto"><div class="home-stat"><div class="n c-blue">{{ stats.tasks|default:"140" }}+</div><div class="small text-muted fw-semibold">Tasks</div></div></div>
+                    <div class="col-auto"><div class="home-stat"><div class="n c-teal">{{ stats.done|default:"90" }}+</div><div class="small text-muted fw-semibold">Done</div></div></div>
+                </div>
+            </div>
+
+            <!-- Colorful floating task art -->
+            <div class="col-lg-6">
+                <div class="hero-art">
+                    <div class="art-card" style="top:10px; left:18%; --sh:rgba(109,40,217,.35); transform:rotate(-4deg);">
+                        <span class="art-tag" style="background:#6d28d9">UI/UX</span>
+                        <div class="fw-bold mt-2">Design landing page</div>
+                        <span class="bar"></span>
+                    </div>
+                    <div class="art-card" style="top:150px; left:2%; --sh:rgba(37,99,235,.35); transform:rotate(3deg);">
+                        <span class="art-tag" style="background:#2563eb">API</span>
+                        <div class="fw-bold mt-2">Build endpoints</div>
+                        <span class="bar"></span>
+                    </div>
+                    <div class="art-card d-flex align-items-center gap-2" style="top:265px; left:24%; --sh:rgba(34,197,94,.4); transform:rotate(-2deg);">
+                        <i class="fa-solid fa-circle-check" style="color:#22c55e"></i>
+                        <div class="fw-bold">Ship release</div>
+                    </div>
+
+                    <span class="art-ico" style="top:0; right:16%; background:#e11d48;"><i class="fa-solid fa-robot"></i></span>
+                    <span class="art-ico" style="top:110px; right:2%; background:#2563eb;"><i class="fa-solid fa-chart-pie"></i></span>
+                    <span class="art-ico" style="top:230px; right:20%; background:#f59e0b;"><i class="fa-solid fa-diagram-project"></i></span>
+                    <span class="art-ico" style="top:330px; right:6%; background:#0d9488;"><i class="fa-solid fa-flag-checkered"></i></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================== FEATURE STRIP ===================== -->
+<section id="features" class="py-5">
+    <div class="container py-lg-3">
+        <div class="row g-4">
+            <div class="col-6 col-lg-2"><div class="feat-tile" style="--fc:#6d28d9"><div class="feat-ico" style="background:#6d28d9"><i class="fa-solid fa-diagram-project"></i></div><h6>Kanban Boards</h6></div></div>
+            <div class="col-6 col-lg-2"><div class="feat-tile" style="--fc:#2563eb"><div class="feat-ico" style="background:#2563eb"><i class="fa-solid fa-chart-line"></i></div><h6>Live Analytics</h6></div></div>
+            <div class="col-6 col-lg-2"><div class="feat-tile" style="--fc:#e11d48"><div class="feat-ico" style="background:#e11d48"><i class="fa-solid fa-robot"></i></div><h6>AI Assistant</h6></div></div>
+            <div class="col-6 col-lg-2"><div class="feat-tile" style="--fc:#0d9488"><div class="feat-ico" style="background:#0d9488"><i class="fa-solid fa-user-gear"></i></div><h6>Role Themes</h6></div></div>
+            <div class="col-6 col-lg-2"><div class="feat-tile" style="--fc:#f59e0b"><div class="feat-ico" style="background:#f59e0b"><i class="fa-solid fa-paperclip"></i></div><h6>Files &amp; Notes</h6></div></div>
+            <div class="col-6 col-lg-2"><div class="feat-tile" style="--fc:#0ea5e9"><div class="feat-ico" style="background:#0ea5e9"><i class="fa-solid fa-mobile-screen"></i></div><h6>Responsive</h6></div></div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================== ROLES BAND ===================== -->
+<section class="roles-band">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="role-block" style="background:#e11d48">
+                    <i class="fa-solid fa-user-shield rb-ico"></i>
+                    <h4>Administrator</h4>
+                    <p>Manage users, all projects &amp; the system.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="role-block" style="background:#6d28d9">
+                    <i class="fa-solid fa-user-tie rb-ico"></i>
+                    <h4>Project Manager</h4>
+                    <p>Create projects, assign work, track the team.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="role-block" style="background:#0d9488">
+                    <i class="fa-solid fa-user-astronaut rb-ico"></i>
+                    <h4>Team Member</h4>
+                    <p>Focus on tasks, upload files, comment.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===================== CTA ===================== -->
+<section class="cta-band">
+    <div class="container position-relative" style="z-index:2;">
+        <h2 class="mb-3">Ready to get organized?</h2>
+        <div class="d-flex justify-content-center gap-3 flex-wrap">
+            <a href="{% url 'accounts:signup' %}" class="btn-brut"><i class="fa-solid fa-user-plus"></i> Create Account</a>
+            <a href="{% url 'accounts:login' %}" class="btn-brut alt"><i class="fa-solid fa-right-to-bracket"></i> Log In</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

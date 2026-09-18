@@ -1,0 +1,14 @@
+<div class="row g-3 mb-4">
+    {% for kpi in kpis %}
+    <div class="col-6 col-xl-3">
+        <div class="kpi h-100">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="kpi-ico" style="background: {{ kpi.color }}"><i class="fa-solid {{ kpi.icon }}"></i></span>
+            </div>
+            <div class="kpi-num" style="color: {{ kpi.color }}">{{ kpi.value }}</div>
+            <div class="kpi-label">{{ kpi.label }}</div>
+            <div class="kpi-sub"><i class="fa-solid fa-arrow-trend-up me-1"></i>{{ kpi.sub }}</div>
+        </div>
+    </div>
+    {% endfor %}
+</div>

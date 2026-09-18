@@ -1,0 +1,58 @@
+{% extends 'base_app.html' %}
+{% load static %}
+
+{% block title %}My Profile — Task Management System{% endblock %}
+{% block page_title %}My Profile{% endblock %}
+
+{% block app_content %}
+<div class="row g-4">
+    <!-- Summary card -->
+    <div class="col-lg-4">
+        <div class="section-card p-4 text-center">
+            <div class="bg-gradient-primary rounded-2xl p-4 mb-3" style="margin:-1.5rem -1.5rem 1rem;">
+                <img src="{{ user.avatar_url }}" alt="{{ user.display_name }}" class="avatar avatar-lg mx-auto d-block">
+            </div>
+            <h4 class="fw-head mb-0">{{ user.display_name }}</h4>
+            <div class="text-muted">{{ user.job_title|default:"Team member" }}</div>
+            <span class="role-chip d-inline-flex mt-3" style="background:var(--c-soft); color:var(--c-primary-dark)"><i class="fa-solid {{ theme.icon }}"></i> {{ user.get_role_display }}</span>
+
+            <div class="row g-2 mt-3">
+                <div class="col-6"><div class="kpi p-3"><div class="kpi-num text-gradient">{{ assigned_count }}</div><div class="kpi-sub">Assigned</div></div></div>
+                <div class="col-6"><div class="kpi p-3"><div class="kpi-num text-success">{{ done_count }}</div><div class="kpi-sub">Completed</div></div></div>
+            </div>
+
+            <ul class="list-unstyled text-start mt-4 d-grid gap-2 small">
+                <li><i class="fa-solid fa-envelope me-2 text-muted"></i>{{ user.email|default:"—" }}</li>
+                <li><i class="fa-solid fa-phone me-2 text-muted"></i>{{ user.phone|default:"—" }}</li>
+                <li><i class="fa-solid fa-at me-2 text-muted"></i>{{ user.username }}</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Edit form -->
+    <div class="col-lg-8">
+        <div class="section-card">
+            <div class="card-head"><h5><i class="fa-solid fa-pen-to-square icon-tile bg-gradient-primary"></i> Edit Profile</h5></div>
+            <div class="p-4">
+                <form method="post" enctype="multipart/form-data" novalidate>
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="form-label">First name</label>{{ form.first_name }}</div>
+                        <div class="col-md-6"><label class="form-label">Last name</label>{{ form.last_name }}</div>
+                        <div class="col-md-6"><label class="form-label">Email</label>{{ form.email }}</div>
+                        <div class="col-md-6"><label class="form-label">Job title</label>{{ form.job_title }}</div>
+                        <div class="col-md-6"><label class="form-label">Phone</label>{{ form.phone }}</div>
+                        <div class="col-md-6"><label class="form-label">Accent color</label>{{ form.color }}</div>
+                        <div class="col-12"><label class="form-label">Bio</label>{{ form.bio }}</div>
+                        <div class="col-12"><label class="form-label">Avatar</label>{{ form.avatar }}<div class="form-text">Leave empty to use your auto-generated avatar.</div></div>
+                    </div>
+                    <div class="mt-4 d-flex gap-2">
+                        <button class="btn btn-brand" type="submit"><i class="fa-solid fa-floppy-disk me-2"></i>Save Changes</button>
+                        <a href="{% url 'dashboard:home' %}" class="btn btn-ghost">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends 'base_app.html' %}
+{% load static %}
+
+{% block title %}{{ title }} — Task Management System{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block app_content %}
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="section-card">
+            <div class="card-head"><h5><i class="fa-solid fa-clipboard-list icon-tile bg-gradient-primary"></i> {{ title }}</h5></div>
+            <div class="p-4">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">Title</label>
+                        {{ form.title }}
+                        {% for e in form.title.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        {{ form.description }}
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="form-label">Project</label>{{ form.project }}{% for e in form.project.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+                        <div class="col-md-6"><label class="form-label">Assignee</label>{{ form.assignee }}</div>
+                        <div class="col-md-4"><label class="form-label">Status</label>{{ form.status }}</div>
+                        <div class="col-md-4"><label class="form-label">Priority</label>{{ form.priority }}</div>
+                        <div class="col-md-4"><label class="form-label">Category</label>{{ form.category }}</div>
+                        <div class="col-md-6"><label class="form-label">Due date</label>{{ form.due_date }}</div>
+                        <div class="col-md-6"><label class="form-label">Estimate (hours)</label>{{ form.estimate_hours }}</div>
+                    </div>
+                    <div class="mt-4 d-flex gap-2">
+                        <button class="btn btn-brand"><i class="fa-solid fa-floppy-disk me-1"></i>Save Task</button>
+                        <a href="{% url 'tasks:task_list' %}" class="btn btn-ghost">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live AI assistant -->
+    <div class="col-lg-4">
+        <div class="section-card" style="position: sticky; top: 90px;">
+            <div class="card-head" style="background: var(--c-soft);">
+                <h5><span class="ai-orb"><i class="fa-solid fa-wand-magic-sparkles"></i></span> AI Suggestions</h5>
+            </div>
+            <div class="p-4">
+                <p class="text-muted small">Start typing a title and the assistant will suggest priority, category, effort and a due date. Click a suggestion to apply it.</p>
+                <div id="ai-suggest" class="d-none d-grid gap-2" data-url="{% url 'ai_assistant:analyze' %}">
+                    <button type="button" class="btn btn-ghost text-start" id="ai-priority" data-apply="#id_priority"><i class="fa-solid fa-flag me-2 text-warning"></i>Priority: <span id="ai-priority-val" class="fw-semibold">—</span></button>
+                    <button type="button" class="btn btn-ghost text-start" id="ai-category" data-apply="#id_category"><i class="fa-solid fa-tags me-2 text-primary-c"></i>Category: <span id="ai-category-val" class="fw-semibold">—</span></button>
+                    <button type="button" class="btn btn-ghost text-start" id="ai-hours" data-apply="#id_estimate_hours"><i class="fa-solid fa-clock me-2 text-info"></i>Effort: <span id="ai-hours-val" class="fw-semibold">—</span></button>
+                    <button type="button" class="btn btn-ghost text-start d-none" id="ai-due" data-apply="#id_due_date"><i class="fa-regular fa-calendar me-2 text-success"></i></button>
+                    <div class="alert alert-info small mb-0 mt-2"><i class="fa-solid fa-circle-info me-1"></i>Suggestions are generated locally — no API key required.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

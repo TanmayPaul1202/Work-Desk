@@ -1,0 +1,128 @@
+{% extends 'base_app.html' %}
+{% load static humanize %}
+
+{% block title %}Admin Control Center — Task Management System{% endblock %}
+{% block page_title %}Admin Control Center{% endblock %}
+
+{% block app_content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <h2 class="fw-head mb-1">System overview 🛡️</h2>
+        <p class="text-muted mb-0">Full control across all users, projects and tasks.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/django-admin/" target="_blank" class="btn btn-ghost"><i class="fa-solid fa-toolbox me-1"></i> Django Admin</a>
+        <a href="{% url 'tasks:project_create' %}" class="btn btn-brand"><i class="fa-solid fa-folder-plus me-1"></i> New Project</a>
+    </div>
+</div>
+
+{% include 'dashboard/_kpis.html' %}
+
+<div class="row g-4">
+    <!-- User breakdown -->
+    <div class="col-lg-4">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-users-gear icon-tile" style="background:#e11d48"></i> Users by Role</h5></div>
+            <div class="p-4 d-grid gap-3">
+                <div class="d-flex align-items-center gap-3 p-3 rounded-3" style="background:#fff1f2;">
+                    <span class="icon-tile" style="background:linear-gradient(135deg,#e11d48,#f59e0b)"><i class="fa-solid fa-user-shield"></i></span>
+                    <div class="flex-grow-1"><div class="fw-semibold">Administrators</div><small class="text-muted">Full access</small></div>
+                    <span class="fw-head fs-4">{{ role_counts.admins }}</span>
+                </div>
+                <div class="d-flex align-items-center gap-3 p-3 rounded-3" style="background:#f5f3ff;">
+                    <span class="icon-tile" style="background:linear-gradient(135deg,#6d28d9,#2563eb)"><i class="fa-solid fa-user-tie"></i></span>
+                    <div class="flex-grow-1"><div class="fw-semibold">Project Managers</div><small class="text-muted">Manage teams</small></div>
+                    <span class="fw-head fs-4">{{ role_counts.managers }}</span>
+                </div>
+                <div class="d-flex align-items-center gap-3 p-3 rounded-3" style="background:#f0fdfa;">
+                    <span class="icon-tile" style="background:linear-gradient(135deg,#0d9488,#22c55e)"><i class="fa-solid fa-user-astronaut"></i></span>
+                    <div class="flex-grow-1"><div class="fw-semibold">Team Members</div><small class="text-muted">Employees</small></div>
+                    <span class="fw-head fs-4">{{ role_counts.members }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Trend -->
+    <div class="col-lg-8">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-chart-line icon-tile" style="background:#8b5cf6"></i> System-wide Completion Trend</h5><span class="soft-chip px-3 py-1 rounded-pill small fw-semibold">Last 14 days</span></div>
+            <div class="p-3" style="height: 280px;"><canvas id="trendChart"></canvas></div>
+        </div>
+    </div>
+
+    <!-- Recent users -->
+    <div class="col-lg-7">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-user-plus icon-tile bg-gradient-primary"></i> Recent Users</h5><a href="/django-admin/accounts/user/" target="_blank" class="btn btn-sm btn-soft">Manage</a></div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="text-muted small text-uppercase"><tr><th class="ps-4">User</th><th>Role</th><th>Email</th><th class="pe-4">Joined</th></tr></thead>
+                    <tbody>
+                        {% for u in users %}
+                        <tr>
+                            <td class="ps-4"><div class="d-flex align-items-center gap-2"><img src="{{ u.avatar_url }}" class="avatar avatar-sm"><span class="fw-semibold">{{ u.display_name }}</span></div></td>
+                            <td><span class="chip soft-chip">{{ u.get_role_display }}</span></td>
+                            <td class="text-muted small">{{ u.email|default:"—" }}</td>
+                            <td class="pe-4 text-muted small">{{ u.date_joined|date:"M d, Y" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status doughnut -->
+    <div class="col-lg-5">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-chart-pie icon-tile" style="background:#0ea5e9"></i> All Tasks by Status</h5></div>
+            <div class="p-3" style="height: 250px;"><canvas id="statusChart"></canvas></div>
+        </div>
+    </div>
+
+    <!-- Project health -->
+    <div class="col-lg-7">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-heart-pulse icon-tile" style="background:#e11d48"></i> Project Health (All)</h5></div>
+            <div class="p-4 d-grid gap-3">
+                {% for row in project_health %}
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <a href="{% url 'tasks:board' row.project.pk %}" class="fw-semibold text-decoration-none text-body"><i class="fa-solid {{ row.project.icon }} me-2" style="color: {{ row.project.color }}"></i>{{ row.project.name }}</a>
+                        <span class="badge text-bg-{{ row.health.tone }}">{{ row.health.label }} · {{ row.health.score }}</span>
+                    </div>
+                    <div class="progress"><div class="progress-bar" style="width: {{ row.health.score }}%"></div></div>
+                </div>
+                {% empty %}<div class="empty-state"><i class="fa-solid fa-folder-open"></i><p>No projects.</p></div>{% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Category -->
+    <div class="col-lg-5">
+        <div class="section-card h-100">
+            <div class="card-head"><h5><i class="fa-solid fa-layer-group icon-tile" style="background:#0d9488"></i> Tasks by Category</h5></div>
+            <div class="p-3" style="height: 250px;"><canvas id="categoryChart"></canvas></div>
+        </div>
+    </div>
+
+    <!-- Global activity -->
+    <div class="col-12">
+        <div class="section-card">
+            <div class="card-head"><h5><i class="fa-solid fa-wave-square icon-tile" style="background:#7c3aed"></i> System Activity</h5><a href="{% url 'tasks:activity' %}" class="btn btn-sm btn-soft">View all</a></div>
+            <div class="p-4"><div class="timeline">
+                {% for a in recent_activity %}
+                <div class="timeline-item"><span class="dot bg-gradient-primary"><i class="fa-solid {{ a.icon }}"></i></span>
+                    <div><span class="fw-semibold">{{ a.actor.display_name }}</span> <span class="text-muted">{{ a.verb }}</span></div>
+                    <small class="text-muted">{{ a.created_at|naturaltime }}</small></div>
+                {% empty %}<div class="empty-state"><i class="fa-solid fa-bolt"></i><p>No activity yet.</p></div>{% endfor %}
+            </div></div>
+        </div>
+    </div>
+</div>
+
+<script id="charts-data" type="application/json">{{ charts_json|safe }}</script>
+{% endblock %}
+
+{% block extra_js %}{% include 'dashboard/_chart_scripts.html' %}{% endblock %}

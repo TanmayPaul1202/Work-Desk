@@ -1,0 +1,121 @@
+﻿{% extends 'base.html' %}
+{% load static %}
+
+{% block body %}
+{% with ns=request.resolver_match.namespace url=request.resolver_match.url_name %}
+<div class="app-shell">
+    <div class="sidebar-backdrop"></div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <span class="brand-logo"><i class="fa-solid fa-list-check"></i></span>
+            <span class="brand-name">Task Management System</span>
+        </div>
+        <div class="role-chip"><i class="fa-solid {{ theme.icon }}"></i> {{ theme.label }} Workspace</div>
+
+        <nav class="side-nav">
+            {% if user.is_admin %}
+            {# ---------------- ADMIN MENU ---------------- #}
+            <div class="nav-section">Overview</div>
+            <a class="side-link {% if ns == 'dashboard' %}active{% endif %}" href="{% url 'dashboard:home' %}"><i class="fa-solid fa-shield-halved"></i> Control Center</a>
+
+            <div class="nav-section">Administration</div>
+            <a class="side-link {% if url == 'user_list' or url == 'user_create' or url == 'user_edit' %}active{% endif %}" href="{% url 'accounts:user_list' %}"><i class="fa-solid fa-users-gear"></i> User Management</a>
+            <a class="side-link {% if url == 'project_list' or url == 'board' or url == 'project_form' %}active{% endif %}" href="{% url 'tasks:project_list' %}"><i class="fa-solid fa-diagram-project"></i> All Projects</a>
+            <a class="side-link {% if url == 'task_list' or url == 'detail' or url == 'task_form' %}active{% endif %}" href="{% url 'tasks:task_list' %}"><i class="fa-solid fa-list-check"></i> All Tasks</a>
+
+            <div class="nav-section">Insights</div>
+            <a class="side-link {% if url == 'activity' %}active{% endif %}" href="{% url 'tasks:activity' %}"><i class="fa-solid fa-wave-square"></i> System Activity</a>
+            <a class="side-link {% if ns == 'ai_assistant' %}active{% endif %}" href="{% url 'ai_assistant:assistant' %}"><i class="fa-solid fa-robot"></i> AI Assistant</a>
+
+            <div class="nav-section">System</div>
+            <a class="side-link" href="/django-admin/" target="_blank"><i class="fa-solid fa-toolbox"></i> Django Admin</a>
+            <a class="side-link {% if url == 'profile' %}active{% endif %}" href="{% url 'accounts:profile' %}"><i class="fa-solid fa-id-badge"></i> My Profile</a>
+
+            {% elif user.is_manager %}
+            {# ---------------- MANAGER MENU ---------------- #}
+            <div class="nav-section">Overview</div>
+            <a class="side-link {% if ns == 'dashboard' %}active{% endif %}" href="{% url 'dashboard:home' %}"><i class="fa-solid fa-gauge-high"></i> Team Dashboard</a>
+
+            <div class="nav-section">Manage</div>
+            <a class="side-link {% if url == 'project_list' or url == 'board' or url == 'project_form' %}active{% endif %}" href="{% url 'tasks:project_list' %}"><i class="fa-solid fa-diagram-project"></i> Projects</a>
+            <a class="side-link {% if url == 'task_create' %}active{% endif %}" href="{% url 'tasks:task_create' %}"><i class="fa-solid fa-square-plus"></i> Assign Task</a>
+            <a class="side-link {% if url == 'task_list' or url == 'detail' or url == 'task_form' %}active{% endif %}" href="{% url 'tasks:task_list' %}"><i class="fa-solid fa-list-check"></i> All Tasks</a>
+
+            <div class="nav-section">Team</div>
+            <a class="side-link {% if url == 'activity' %}active{% endif %}" href="{% url 'tasks:activity' %}"><i class="fa-solid fa-wave-square"></i> Team Activity</a>
+            <a class="side-link {% if ns == 'ai_assistant' %}active{% endif %}" href="{% url 'ai_assistant:assistant' %}"><i class="fa-solid fa-robot"></i> AI Assistant</a>
+
+            <div class="nav-section">Account</div>
+            <a class="side-link {% if url == 'profile' %}active{% endif %}" href="{% url 'accounts:profile' %}"><i class="fa-solid fa-id-badge"></i> My Profile</a>
+
+            {% else %}
+            {# ---------------- MEMBER MENU ---------------- #}
+            <div class="nav-section">Overview</div>
+            <a class="side-link {% if ns == 'dashboard' %}active{% endif %}" href="{% url 'dashboard:home' %}"><i class="fa-solid fa-house-user"></i> My Workspace</a>
+
+            <div class="nav-section">My Work</div>
+            <a class="side-link {% if url == 'task_list' or url == 'detail' %}active{% endif %}" href="{% url 'tasks:task_list' %}?mine=1"><i class="fa-solid fa-list-check"></i> My Tasks</a>
+            <a class="side-link {% if url == 'project_list' or url == 'board' %}active{% endif %}" href="{% url 'tasks:project_list' %}"><i class="fa-solid fa-diagram-project"></i> My Projects</a>
+
+            <div class="nav-section">Tools</div>
+            <a class="side-link {% if ns == 'ai_assistant' %}active{% endif %}" href="{% url 'ai_assistant:assistant' %}"><i class="fa-solid fa-robot"></i> AI Assistant</a>
+            <a class="side-link {% if url == 'profile' %}active{% endif %}" href="{% url 'accounts:profile' %}"><i class="fa-solid fa-id-badge"></i> My Profile</a>
+            {% endif %}
+        </nav>
+
+        <div class="sidebar-foot">
+            <div class="d-flex align-items-center gap-2">
+                <img src="{{ user.avatar_url }}" alt="{{ user.display_name }}" class="avatar avatar-md">
+                <div class="flex-grow-1 min-w-0">
+                    <div class="fw-semibold text-white text-truncate">{{ user.display_name }}</div>
+                    <div class="small text-white-50 text-truncate">{{ user.job_title|default:theme.label }}</div>
+                </div>
+                <a href="{% url 'accounts:logout' %}" class="btn btn-sm btn-outline-light rounded-circle" title="Log out"
+                   onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                </a>
+            </div>
+            <form id="logout-form" action="{% url 'accounts:logout' %}" method="post" class="d-none">{% csrf_token %}</form>
+        </div>
+    </aside>
+
+    <!-- Main -->
+    <div class="main-wrap">
+        <header class="topbar">
+            <button class="btn btn-ghost menu-toggle" data-sidebar-toggle><i class="fa-solid fa-bars"></i></button>
+            <h1 class="page-title">{% block page_title %}Dashboard{% endblock %}</h1>
+            <form class="search-box d-none d-md-block ms-auto" action="{% url 'tasks:task_list' %}" method="get">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="search" name="q" class="form-control" placeholder="Search tasks…" value="{{ request.GET.q }}">
+            </form>
+            <div class="d-flex align-items-center gap-2 {% block topbar_ms %}ms-md-0 ms-auto{% endblock %}">
+                <a href="{% url 'ai_assistant:assistant' %}" class="btn btn-soft" title="AI Assistant"><i class="fa-solid fa-wand-magic-sparkles"></i></a>
+                {% if user.is_admin or user.is_manager %}
+                <a href="{% url 'tasks:task_create' %}" class="btn btn-brand"><i class="fa-solid fa-plus me-1"></i><span class="d-none d-sm-inline">New Task</span></a>
+                {% else %}
+                <a href="{% url 'tasks:task_list' %}?mine=1" class="btn btn-brand"><i class="fa-solid fa-list-check me-1"></i><span class="d-none d-sm-inline">My Tasks</span></a>
+                {% endif %}
+                <div class="dropdown">
+                    <a href="#" class="d-block" data-bs-toggle="dropdown">
+                        <img src="{{ user.avatar_url }}" alt="me" class="avatar avatar-sm">
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-3 mt-2">
+                        <li class="dropdown-header">Signed in as <strong>{{ user.username }}</strong></li>
+                        <li><a class="dropdown-item" href="{% url 'accounts:profile' %}"><i class="fa-solid fa-id-badge me-2"></i>Profile</a></li>
+                        <li><a class="dropdown-item" href="{% url 'accounts:home' %}"><i class="fa-solid fa-house me-2"></i>Public site</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item text-danger" href="#" onclick="event.preventDefault(); document.getElementById('logout-form').submit();"><i class="fa-solid fa-arrow-right-from-bracket me-2"></i>Log out</a></li>
+                    </ul>
+                </div>
+            </div>
+        </header>
+
+        <main class="page-body">
+            {% block app_content %}{% endblock %}
+        </main>
+    </div>
+</div>
+{% endwith %}
+{% endblock %}
