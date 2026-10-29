@@ -1,107 +1,127 @@
-﻿{% extends 'base_public.html' %}
-{% load static %}
+{% extends 'base_public.html' %}
 
-{% block title %}Task Management System — Plan, Track, Ship{% endblock %}
+{% block title %}WorkDesk — Project work, made clear{% endblock %}
 
 {% block main %}
-<!-- ===================== HERO ===================== -->
 <section class="home-hero">
     <div class="container">
-        <div class="row align-items-center g-4">
-            <div class="col-lg-6">
-                <span class="home-eyebrow"><i class="fa-solid fa-bolt" style="color:#d4e100"></i> Built with Django · AI inside</span>
-                <h1 class="home-title">Plan. <span class="c-blue">Track.</span> <span class="c-teal">Ship.</span></h1>
-                <p class="home-sub mb-4">A colorful task manager with Kanban boards, live analytics and a built-in AI assistant.</p>
-                <div class="d-flex flex-wrap gap-3">
-                    <a href="{% url 'accounts:signup' %}" class="btn-brut"><i class="fa-solid fa-rocket"></i> Get Started</a>
-                    <a href="{% url 'accounts:login' %}" class="btn-brut alt"><i class="fa-solid fa-play"></i> Live Demo</a>
+        <div class="row align-items-center gy-5 gx-lg-5">
+            <div class="col-lg-5">
+                <p class="home-eyebrow"><span class="home-eyebrow-mark" aria-hidden="true"></span> Projects · tasks · team progress</p>
+                <h1 class="home-title">Make project work easier to follow.</h1>
+                <p class="home-sub">Keep plans, task owners, due dates, and team discussion together. See what is underway, what is waiting, and what needs review.</p>
+                <div class="d-flex flex-wrap gap-3 home-actions">
+                    <a href="{% url 'accounts:signup' %}" class="home-cta"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> Get started</a>
+                    <a href="{% url 'accounts:login' %}" class="home-secondary">Sign in</a>
                 </div>
-                <div class="row g-3 mt-4">
-                    <div class="col-auto"><div class="home-stat"><div class="n c-violet">{{ stats.projects|default:"12" }}+</div><div class="small text-muted fw-semibold">Projects</div></div></div>
-                    <div class="col-auto"><div class="home-stat"><div class="n c-blue">{{ stats.tasks|default:"140" }}+</div><div class="small text-muted fw-semibold">Tasks</div></div></div>
-                    <div class="col-auto"><div class="home-stat"><div class="n c-teal">{{ stats.done|default:"90" }}+</div><div class="small text-muted fw-semibold">Done</div></div></div>
-                </div>
+                <ul class="home-highlights" aria-label="WorkDesk workflow">
+                    <li><strong>4 stages</strong><span>To do through Done</span></li>
+                    <li><strong>3 roles</strong><span>Admin, manager, member</span></li>
+                    <li><strong>Local rules</strong><span>Focus Coach</span></li>
+                </ul>
             </div>
 
-            <!-- Colorful floating task art -->
-            <div class="col-lg-6">
-                <div class="hero-art">
-                    <div class="art-card" style="top:10px; left:18%; --sh:rgba(109,40,217,.35); transform:rotate(-4deg);">
-                        <span class="art-tag" style="background:#6d28d9">UI/UX</span>
-                        <div class="fw-bold mt-2">Design landing page</div>
-                        <span class="bar"></span>
+            <div class="col-lg-7">
+                <div class="workspace-preview" aria-label="Illustrative WorkDesk project board">
+                    <div class="preview-topbar">
+                        <div class="preview-project">
+                            <span class="preview-project-icon" aria-hidden="true"><i class="fa-solid fa-layer-group"></i></span>
+                            <span><strong>Website refresh</strong><small>Project board</small></span>
+                        </div>
+                        <span class="preview-label">Sample board</span>
                     </div>
-                    <div class="art-card" style="top:150px; left:2%; --sh:rgba(37,99,235,.35); transform:rotate(3deg);">
-                        <span class="art-tag" style="background:#2563eb">API</span>
-                        <div class="fw-bold mt-2">Build endpoints</div>
-                        <span class="bar"></span>
+                    <div class="preview-progress" aria-label="Sample progress: 1 of 5 tasks complete">
+                        <div><span>Sample progress</span><strong>1 of 5 complete</strong></div>
+                        <div class="preview-progress-track"><span></span></div>
                     </div>
-                    <div class="art-card d-flex align-items-center gap-2" style="top:265px; left:24%; --sh:rgba(34,197,94,.4); transform:rotate(-2deg);">
-                        <i class="fa-solid fa-circle-check" style="color:#22c55e"></i>
-                        <div class="fw-bold">Ship release</div>
+                    <div class="preview-board" aria-label="Sample tasks across the four board stages">
+                        <section class="preview-column">
+                            <h2><span class="stage-dot todo"></span>To do <span>2</span></h2>
+                            <article class="preview-task"><span class="task-kind">PLANNING</span><strong>Confirm launch scope</strong><small>Owner needed</small></article>
+                            <article class="preview-task"><span class="task-kind design">DESIGN</span><strong>Collect page feedback</strong><small>Not started</small></article>
+                        </section>
+                        <section class="preview-column">
+                            <h2><span class="stage-dot progress"></span>In progress <span>1</span></h2>
+                            <article class="preview-task"><span class="task-kind build">BUILD</span><strong>Update account settings</strong><small>In progress</small></article>
+                        </section>
+                        <section class="preview-column">
+                            <h2><span class="stage-dot review"></span>Review <span>1</span></h2>
+                            <article class="preview-task"><span class="task-kind review">REVIEW</span><strong>Check mobile layout</strong><small>Ready for review</small></article>
+                        </section>
+                        <section class="preview-column">
+                            <h2><span class="stage-dot done"></span>Done <span>1</span></h2>
+                            <article class="preview-task is-done"><span class="task-kind done-kind">COMPLETE</span><strong>Approve page structure</strong><small><i class="fa-solid fa-check" aria-hidden="true"></i> Done</small></article>
+                        </section>
                     </div>
-
-                    <span class="art-ico" style="top:0; right:16%; background:#e11d48;"><i class="fa-solid fa-robot"></i></span>
-                    <span class="art-ico" style="top:110px; right:2%; background:#2563eb;"><i class="fa-solid fa-chart-pie"></i></span>
-                    <span class="art-ico" style="top:230px; right:20%; background:#f59e0b;"><i class="fa-solid fa-diagram-project"></i></span>
-                    <span class="art-ico" style="top:330px; right:6%; background:#0d9488;"><i class="fa-solid fa-flag-checkered"></i></span>
+                    <div class="preview-footer">
+                        <span><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Focus Coach</span>
+                        <p>Suggestions use task details and due dates. No external AI service.</p>
+                    </div>
                 </div>
+                <p class="preview-caption">Example tasks shown to explain the board layout.</p>
             </div>
         </div>
     </div>
 </section>
 
-<!-- ===================== FEATURE STRIP ===================== -->
-<section id="features" class="py-5">
-    <div class="container py-lg-3">
-        <div class="row g-4">
-            <div class="col-6 col-lg-2"><div class="feat-tile" style="--fc:#6d28d9"><div class="feat-ico" style="background:#6d28d9"><i class="fa-solid fa-diagram-project"></i></div><h6>Kanban Boards</h6></div></div>
-            <div class="col-6 col-lg-2"><div class="feat-tile" style="--fc:#2563eb"><div class="feat-ico" style="background:#2563eb"><i class="fa-solid fa-chart-line"></i></div><h6>Live Analytics</h6></div></div>
-            <div class="col-6 col-lg-2"><div class="feat-tile" style="--fc:#e11d48"><div class="feat-ico" style="background:#e11d48"><i class="fa-solid fa-robot"></i></div><h6>AI Assistant</h6></div></div>
-            <div class="col-6 col-lg-2"><div class="feat-tile" style="--fc:#0d9488"><div class="feat-ico" style="background:#0d9488"><i class="fa-solid fa-user-gear"></i></div><h6>Role Themes</h6></div></div>
-            <div class="col-6 col-lg-2"><div class="feat-tile" style="--fc:#f59e0b"><div class="feat-ico" style="background:#f59e0b"><i class="fa-solid fa-paperclip"></i></div><h6>Files &amp; Notes</h6></div></div>
-            <div class="col-6 col-lg-2"><div class="feat-tile" style="--fc:#0ea5e9"><div class="feat-ico" style="background:#0ea5e9"><i class="fa-solid fa-mobile-screen"></i></div><h6>Responsive</h6></div></div>
-        </div>
-    </div>
-</section>
-
-<!-- ===================== ROLES BAND ===================== -->
-<section class="roles-band">
+<section id="features" class="home-features">
     <div class="container">
-        <div class="row g-4">
-            <div class="col-md-4">
-                <div class="role-block" style="background:#e11d48">
-                    <i class="fa-solid fa-user-shield rb-ico"></i>
-                    <h4>Administrator</h4>
-                    <p>Manage users, all projects &amp; the system.</p>
-                </div>
+        <div class="section-intro">
+            <p class="section-kicker">A practical team workspace</p>
+            <h2>Project context stays close to the work</h2>
+            <p>Give the team one place to coordinate tasks, discuss changes, and check progress.</p>
+        </div>
+        <div class="row g-3 g-lg-4">
+            <div class="col-md-6 col-xl-3">
+                <article class="feature-card">
+                    <span class="feature-icon green"><i class="fa-solid fa-table-columns" aria-hidden="true"></i></span>
+                    <h3>See work by stage</h3>
+                    <p>Move tasks through To do, In progress, Review, and Done. Changes are saved to the project board.</p>
+                </article>
             </div>
-            <div class="col-md-4">
-                <div class="role-block" style="background:#6d28d9">
-                    <i class="fa-solid fa-user-tie rb-ico"></i>
-                    <h4>Project Manager</h4>
-                    <p>Create projects, assign work, track the team.</p>
-                </div>
+            <div class="col-md-6 col-xl-3">
+                <article class="feature-card">
+                    <span class="feature-icon coral"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span>
+                    <h3>Keep task details together</h3>
+                    <p>Set an assignee, due date, priority, and category. Keep comments and submitted files with the task.</p>
+                </article>
             </div>
-            <div class="col-md-4">
-                <div class="role-block" style="background:#0d9488">
-                    <i class="fa-solid fa-user-astronaut rb-ico"></i>
-                    <h4>Team Member</h4>
-                    <p>Focus on tasks, upload files, comment.</p>
-                </div>
+            <div class="col-md-6 col-xl-3">
+                <article class="feature-card">
+                    <span class="feature-icon blue"><i class="fa-solid fa-chart-simple" aria-hidden="true"></i></span>
+                    <h3>Review team progress</h3>
+                    <p>Role-based dashboards summarize workload, status, deadlines, and activity for work you can access.</p>
+                </article>
+            </div>
+            <div class="col-md-6 col-xl-3">
+                <article class="feature-card">
+                    <span class="feature-icon gold"><i class="fa-solid fa-compass" aria-hidden="true"></i></span>
+                    <h3>Planning suggestions, explained</h3>
+                    <p>Focus Coach uses task wording and dates to suggest priorities and prepare a standup summary. It uses local rules, not an external AI service.</p>
+                </article>
             </div>
         </div>
     </div>
 </section>
 
-<!-- ===================== CTA ===================== -->
-<section class="cta-band">
-    <div class="container position-relative" style="z-index:2;">
-        <h2 class="mb-3">Ready to get organized?</h2>
-        <div class="d-flex justify-content-center gap-3 flex-wrap">
-            <a href="{% url 'accounts:signup' %}" class="btn-brut"><i class="fa-solid fa-user-plus"></i> Create Account</a>
-            <a href="{% url 'accounts:login' %}" class="btn-brut alt"><i class="fa-solid fa-right-to-bracket"></i> Log In</a>
+<section class="home-roles">
+    <div class="container">
+        <div class="section-intro">
+            <p class="section-kicker">Workspace access</p>
+            <h2>Each role has a clear part to play</h2>
         </div>
+        <div class="row g-3">
+            <div class="col-md-4"><article class="role-card"><span>01</span><h3>Administrator</h3><p>Manage workspace users and access.</p></article></div>
+            <div class="col-md-4"><article class="role-card"><span>02</span><h3>Project manager</h3><p>Set up projects, assign work, and review progress.</p></article></div>
+            <div class="col-md-4"><article class="role-card"><span>03</span><h3>Team member</h3><p>Update assigned tasks and share notes or files.</p></article></div>
+        </div>
+    </div>
+</section>
+
+<section class="home-bottom-cta">
+    <div class="container">
+        <div><p class="section-kicker">WorkDesk</p><h2>Start with the work your team has now.</h2></div>
+        <a href="{% url 'accounts:signup' %}" class="home-cta">Create an account <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
     </div>
 </section>
 {% endblock %}

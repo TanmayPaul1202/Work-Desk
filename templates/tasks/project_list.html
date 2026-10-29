@@ -1,19 +1,47 @@
 {% extends 'base_app.html' %}
 {% load static %}
 
-{% block title %}Projects — Task Management System{% endblock %}
+{% block title %}Projects — WorkDesk{% endblock %}
 {% block page_title %}Projects{% endblock %}
 
 {% block app_content %}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
     <div>
-        <h2 class="fw-head mb-1">Projects</h2>
-        <p class="text-muted mb-0">All the projects you can access, with live progress.</p>
+        <h2 class="fw-head mb-1">Projects <span class="text-muted fs-6 fw-normal">{{ page_obj.paginator.count }}</span></h2>
+        <p class="text-muted mb-0">A shared view of the work, ownership and progress behind each initiative.</p>
     </div>
     {% if can_manage %}
     <a href="{% url 'tasks:project_create' %}" class="btn btn-brand"><i class="fa-solid fa-folder-plus me-1"></i> New Project</a>
     {% endif %}
 </div>
+
+<form method="get" class="section-card p-3 mb-4">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-6">
+            <label for="project-search" class="form-label small fw-semibold">Find a project</label>
+            <input id="project-search" class="form-control" type="search" name="q" value="{{ filters.q }}" placeholder="Search name, key or description">
+        </div>
+        <div class="col-6 col-md-2">
+            <label for="project-status" class="form-label small fw-semibold">Status</label>
+            <select id="project-status" class="form-select" name="status">
+                <option value="">Every status</option>
+                {% for value, label in project_statuses %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label for="project-sort" class="form-label small fw-semibold">Sort by</label>
+            <select id="project-sort" class="form-select" name="sort">
+                <option value="recent" {% if filters.sort == 'recent' %}selected{% endif %}>Recently added</option>
+                <option value="name" {% if filters.sort == 'name' %}selected{% endif %}>Name</option>
+                <option value="due" {% if filters.sort == 'due' %}selected{% endif %}>Due date</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button class="btn btn-brand flex-grow-1"><i class="fa-solid fa-filter me-1"></i>Filter</button>
+            <a href="{% url 'tasks:project_list' %}" class="btn btn-ghost" aria-label="Clear filters"><i class="fa-solid fa-rotate-left"></i></a>
+        </div>
+    </div>
+</form>
 
 <div class="row g-4">
     {% for p in projects %}
@@ -52,4 +80,13 @@
     </div>
     {% endfor %}
 </div>
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="d-flex justify-content-between align-items-center mt-4" aria-label="Project pages">
+    <span class="small text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    <div class="d-flex gap-2">
+        {% if page_obj.has_previous %}<a class="btn btn-ghost btn-sm" href="?q={{ filters.q|urlencode }}&amp;status={{ filters.status|urlencode }}&amp;sort={{ filters.sort|urlencode }}&amp;page={{ page_obj.previous_page_number }}"><i class="fa-solid fa-arrow-left me-1"></i>Previous</a>{% endif %}
+        {% if page_obj.has_next %}<a class="btn btn-ghost btn-sm" href="?q={{ filters.q|urlencode }}&amp;status={{ filters.status|urlencode }}&amp;sort={{ filters.sort|urlencode }}&amp;page={{ page_obj.next_page_number }}">Next<i class="fa-solid fa-arrow-right ms-1"></i></a>{% endif %}
+    </div>
+</nav>
+{% endif %}
 {% endblock %}

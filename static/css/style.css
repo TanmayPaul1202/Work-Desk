@@ -1,5 +1,5 @@
 ﻿/* ==========================================================================
-   Task Management System
+   WorkDesk
    A clean, colorful, light design system. Role-based theming is driven by
    CSS custom properties injected on <body> from the active user's theme.
    ========================================================================== */
@@ -366,89 +366,3 @@ body.kanban-dragging { cursor: grabbing; user-select: none; }
     position: absolute; left: -2.2rem; top: 0; width: 32px; height: 32px; border-radius: 50%;
     display: grid; place-items: center; color: #fff; background: var(--db); box-shadow: var(--shadow-sm);
 }
-
-/* =====================================================================
-   Landing page — colorful, sharp-edged (no rounded cards) design
-   ===================================================================== */
-.home-hero {
-    position: relative; overflow: hidden; padding: 4rem 0 5rem;
-    background:
-        radial-gradient(900px 480px at 88% -8%, #ede9fe 0, transparent 60%),
-        radial-gradient(760px 460px at -5% 115%, #ccfbf1 0, transparent 55%),
-        radial-gradient(700px 420px at 55% 125%, #fef9c3 0, transparent 55%),
-        #ffffff;
-}
-.home-hero::before, .home-hero::after {
-    content: ""; position: absolute; z-index: 0; opacity: .5;
-}
-.home-hero::before { top: -60px; right: 12%; width: 120px; height: 120px; background: #d4e100; transform: rotate(18deg); }
-.home-hero::after { bottom: 40px; right: 4%; width: 70px; height: 70px; border: 3px solid #2563eb; transform: rotate(12deg); }
-.home-hero .container { position: relative; z-index: 2; }
-
-.home-eyebrow {
-    display: inline-flex; align-items: center; gap: .5rem;
-    background: #0f172a; color: #fff; font-weight: 700; font-size: .78rem;
-    padding: .4rem .8rem; letter-spacing: .4px; text-transform: uppercase;
-}
-.home-title {
-    font-family: var(--font-head); font-weight: 800; letter-spacing: -1.5px;
-    line-height: .98; font-size: clamp(2.6rem, 6vw, 4.4rem); color: #0f172a; margin: 1rem 0;
-}
-.c-violet { color: #6d28d9; } .c-blue { color: #2563eb; } .c-teal { color: #0d9488; }
-.c-rose { color: #e11d48; } .c-amber { color: #f59e0b; }
-.home-sub { font-size: 1.12rem; color: #475569; max-width: 40ch; }
-
-/* Sharp brutalist buttons */
-.btn-brut {
-    border: 2px solid #0f172a; background: #d4e100; color: #0f172a; font-weight: 700;
-    padding: .75rem 1.35rem; box-shadow: 5px 5px 0 #0f172a; text-decoration: none;
-    display: inline-flex; align-items: center; gap: .5rem; transition: transform .12s, box-shadow .12s;
-}
-.btn-brut:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 #0f172a; color: #0f172a; }
-.btn-brut.alt { background: #fff; }
-.btn-brut:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #0f172a; }
-
-/* Hero art — floating task pieces */
-.hero-art { position: relative; height: 420px; }
-.art-card {
-    position: absolute; background: #fff; border: 2px solid #0f172a; padding: .8rem .95rem;
-    box-shadow: 7px 7px 0 var(--sh, rgba(15, 23, 42, .15)); min-width: 180px;
-}
-.art-card .bar { width: 34px; height: 6px; background: #e2e8f0; display: block; margin-top: .5rem; }
-.art-ico {
-    position: absolute; width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center;
-    color: #fff; font-size: 1.5rem; border: 2px solid #0f172a; box-shadow: 5px 5px 0 rgba(15, 23, 42, .18);
-}
-.art-tag { display: inline-block; font-size: .7rem; font-weight: 700; padding: .12rem .45rem; color: #fff; }
-
-/* Feature strip — colorful square tiles */
-.feat-tile {
-    border: 2px solid #0f172a; background: #fff; padding: 1.3rem 1rem; text-align: center;
-    box-shadow: 5px 5px 0 rgba(15, 23, 42, .10); height: 100%; transition: transform .12s, box-shadow .12s;
-}
-.feat-tile:hover { transform: translate(-3px, -3px); box-shadow: 8px 8px 0 var(--fc, #2563eb); }
-.feat-ico {
-    width: 56px; height: 56px; display: grid; place-items: center; color: #fff;
-    margin: 0 auto .7rem; font-size: 1.35rem; border: 2px solid #0f172a;
-}
-.feat-tile h6 { margin: 0; font-weight: 800; font-family: var(--font-head); letter-spacing: -.3px; }
-
-/* Roles band */
-.roles-band { background: #0f172a; padding: 3.8rem 0; }
-.role-block { padding: 1.7rem; color: #fff; height: 100%; border: 2px solid rgba(255, 255, 255, .12); position: relative; overflow: hidden; }
-.role-block .rb-ico { font-size: 2rem; opacity: .95; }
-.role-block h4 { font-family: var(--font-head); font-weight: 800; margin: .6rem 0 .2rem; }
-.role-block p { margin: 0; opacity: .9; font-size: .92rem; }
-.role-block::after { content: ""; position: absolute; right: -30px; bottom: -30px; width: 110px; height: 110px; background: rgba(255, 255, 255, .10); transform: rotate(20deg); }
-
-/* Strip stats */
-.home-stat { border-left: 3px solid #0f172a; padding-left: .9rem; }
-.home-stat .n { font-family: var(--font-head); font-weight: 800; font-size: 1.8rem; line-height: 1; }
-
-/* CTA band */
-.cta-band { background: linear-gradient(120deg, #6d28d9, #2563eb 48%, #0ea5e9); color: #fff; padding: 4rem 0; text-align: center; position: relative; overflow: hidden; }
-.cta-band h2 { font-family: var(--font-head); font-weight: 800; letter-spacing: -1px; }
-.cta-band::before { content: ""; position: absolute; left: 6%; top: 20px; width: 60px; height: 60px; border: 3px solid rgba(255, 255, 255, .35); transform: rotate(14deg); }
-.cta-band::after { content: ""; position: absolute; right: 8%; bottom: 20px; width: 90px; height: 90px; background: rgba(212, 225, 0, .30); transform: rotate(20deg); }
-
-@media (max-width: 991.98px) { .hero-art { height: 300px; margin-top: 1.5rem; } }

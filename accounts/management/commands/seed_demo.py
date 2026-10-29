@@ -12,7 +12,7 @@ import random
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
@@ -90,28 +90,47 @@ class Command(BaseCommand):
     help = "Seed the database with privacy-safe demo data (users, projects, tasks, charts)."
 
     def add_arguments(self, parser):
-        parser.add_argument("--keep", action="store_true",
-                            help="Keep existing demo data instead of clearing it first.")
+        options = parser.add_mutually_exclusive_group()
+        options.add_argument('--reset', action='store_true',
+                             help='Replace only records explicitly marked as demo data.')
+        options.add_argument('--keep', action='store_true',
+                             help='Deprecated compatibility flag; existing demo data is kept by default.')
+
+    def _reset_demo_data(self):
+        for attachment in Attachment.objects.filter(is_demo=True).exclude(file=''):
+            storage, name = attachment.file.storage, attachment.file.name
+            transaction.on_commit(lambda storage=storage, name=name: storage.delete(name))
+        Attachment.objects.filter(is_demo=True).delete()
+        Comment.objects.filter(is_demo=True).delete()
+        Activity.objects.filter(is_demo=True).delete()
+        Task.objects.filter(is_demo=True).delete()
+        Project.objects.filter(is_demo=True).delete()
+        User.objects.filter(is_demo=True).delete()
 
     @transaction.atomic
     def handle(self, *args, **options):
         rng = random.Random(42)
 
-        if not options["keep"]:
-            self.stdout.write("Clearing existing demo data...")
-            Attachment.objects.all().delete()
-            Comment.objects.all().delete()
-            Activity.objects.all().delete()
-            Task.objects.all().delete()
-            Project.objects.all().delete()
-            User.objects.filter(email__endswith="@example.com").delete()
+        if options['reset']:
+            self.stdout.write('Resetting explicitly marked demo data only...')
+            self._reset_demo_data()
+        elif Project.objects.filter(is_demo=True).exists():
+            self.stdout.write(self.style.SUCCESS(
+                'Demo data already exists; leaving all records unchanged. Use --reset to rebuild marked demo data.'
+            ))
+            return
 
         # --- Users ---
         users = {}
         for username, first, last, role, title, color in PEOPLE:
             user = User.objects.filter(username=username).first()
+            if user and not user.is_demo:
+                raise CommandError(
+                    f'Cannot seed demo account {username!r}: that username belongs to a non-demo user.'
+                )
             if not user:
-                user = User(username=username)
+                user = User(username=username, is_demo=True)
+            user.is_demo = True
             user.first_name = first
             user.last_name = last
             user.email = f"{username}@example.com"
@@ -119,7 +138,7 @@ class Command(BaseCommand):
             user.job_title = title
             user.color = color
             user.phone = PLACEHOLDER_PHONE
-            user.bio = f"{title} on the Task Management System demo team."
+            user.bio = f"{title} on the WorkDesk demo team."
             user.is_staff = role == Role.ADMIN
             user.is_superuser = role == Role.ADMIN
             user.set_password(DEMO_PASSWORD)
@@ -136,10 +155,16 @@ class Command(BaseCommand):
         # --- Projects ---
         projects = []
         for i, (name, key, desc, color, icon) in enumerate(PROJECTS):
+            existing_project = Project.objects.filter(key=key).first()
+            if existing_project and not existing_project.is_demo:
+                raise CommandError(
+                    f'Cannot seed demo project {key!r}: that key belongs to a non-demo project.'
+                )
             owner = rng.choice(managers)
             project = Project.objects.create(
                 name=name, key=key, description=desc, color=color, icon=icon,
                 owner=owner,
+                is_demo=True,
                 status=Project.Status.ACTIVE if i < 4 else Project.Status.ON_HOLD,
                 due_date=(now + timedelta(days=rng.randint(10, 45))).date(),
                 created_at=now - timedelta(days=rng.randint(25, 40)),
@@ -191,6 +216,7 @@ class Command(BaseCommand):
                     order=task_count,
                     created_at=created_at,
                     completed_at=completed_at,
+                    is_demo=True,
                 )
                 task.save()
                 created_tasks.append(task)
@@ -202,6 +228,7 @@ class Command(BaseCommand):
                         task=task,
                         author=rng.choice(all_assignees),
                         body=rng.choice(COMMENTS),
+                        is_demo=True,
                         created_at=created_at + timedelta(hours=rng.randint(1, 30)),
                     )
         self.stdout.write(self.style.SUCCESS(f"[OK] {task_count} tasks (+ comments)"))
@@ -221,6 +248,7 @@ class Command(BaseCommand):
                 Attachment.objects.create(
                     task=task,
                     uploaded_by=task.assignee,
+                    is_demo=True,
                     note=rng.choice(notes),
                     created_at=task.created_at + timedelta(hours=rng.randint(2, 40)),
                 )
@@ -233,6 +261,7 @@ class Command(BaseCommand):
             verb, icon = rng.choice(VERBS)
             Activity.objects.create(
                 actor=task.assignee or rng.choice(all_assignees),
+                is_demo=True,
                 verb=f"{verb} “{task.title}”",
                 icon=icon,
                 project=task.project,

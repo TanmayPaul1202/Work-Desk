@@ -1,16 +1,18 @@
 {% extends 'base_app.html' %}
 {% load static %}
 
-{% block title %}All Tasks — Task Management System{% endblock %}
-{% block page_title %}All Tasks{% endblock %}
+{% block title %}All Tasks — WorkDesk{% endblock %}
+{% block page_title %}{% if user.is_member %}My Tasks{% else %}All Tasks{% endif %}{% endblock %}
 
 {% block app_content %}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
     <div>
-        <h2 class="fw-head mb-1">All Tasks</h2>
-        <p class="text-muted mb-0">Filter and search across every task you can see.</p>
+        <h2 class="fw-head mb-1">{% if user.is_member %}My Tasks{% else %}All Tasks{% endif %}<span class="text-muted fs-6 fw-normal ms-2">{{ result_count }}</span></h2>
+        <p class="text-muted mb-0">Search and filter work by status, priority or category.</p>
     </div>
+    {% if can_manage %}
     <a href="{% url 'tasks:task_create' %}" class="btn btn-brand"><i class="fa-solid fa-plus me-1"></i>New Task</a>
+    {% endif %}
 </div>
 
 <!-- Filters -->
@@ -45,10 +47,10 @@
             <button class="btn btn-brand"><i class="fa-solid fa-filter me-1"></i>Apply</button>
         </div>
         <div class="col-12">
-            <div class="form-check form-check-inline mt-2">
+            {% if not user.is_member %}<div class="form-check form-check-inline mt-2">
                 <input class="form-check-input" type="checkbox" name="mine" value="1" id="mine" {% if filters.mine %}checked{% endif %} onchange="this.form.submit()">
                 <label class="form-check-label" for="mine">Only my tasks</label>
-            </div>
+            </div>{% endif %}
             <a href="{% url 'tasks:task_list' %}" class="btn btn-sm btn-ghost float-end"><i class="fa-solid fa-rotate-left me-1"></i>Reset</a>
         </div>
     </form>
@@ -94,5 +96,14 @@
         </table>
     </div>
 </div>
-<p class="text-muted small mt-3"><i class="fa-solid fa-list me-1"></i>{{ tasks|length }} task{{ tasks|length|pluralize }} shown</p>
+<div class="d-flex flex-wrap justify-content-between align-items-center mt-3 gap-2">
+    <p class="text-muted small mb-0"><i class="fa-solid fa-list me-1"></i>{{ result_count }} task{{ result_count|pluralize }} match your filters</p>
+    {% if page_obj.paginator.num_pages > 1 %}
+    <nav class="d-flex align-items-center gap-2" aria-label="Task pages">
+        <span class="small text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_previous %}<a class="btn btn-ghost btn-sm" href="?q={{ filters.q|urlencode }}&amp;status={{ filters.status|urlencode }}&amp;priority={{ filters.priority|urlencode }}&amp;category={{ filters.category|urlencode }}&amp;mine={% if filters.mine %}1{% endif %}&amp;page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+        {% if page_obj.has_next %}<a class="btn btn-ghost btn-sm" href="?q={{ filters.q|urlencode }}&amp;status={{ filters.status|urlencode }}&amp;priority={{ filters.priority|urlencode }}&amp;category={{ filters.category|urlencode }}&amp;mine={% if filters.mine %}1{% endif %}&amp;page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+</div>
 {% endblock %}

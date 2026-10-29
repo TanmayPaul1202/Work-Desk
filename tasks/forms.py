@@ -1,4 +1,8 @@
+import os
+import re
+
 from django import forms
+from django.conf import settings
 
 from accounts.models import User
 
@@ -19,6 +23,9 @@ class ProjectForm(forms.ModelForm):
             'members': forms.SelectMultiple(attrs={'class': 'form-select', 'size': 6}),
             'due_date': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
         }
+
+    def clean_key(self):
+        return self.cleaned_data['key'].strip().upper()
 
 
 class TaskForm(forms.ModelForm):
@@ -59,6 +66,11 @@ class CommentForm(forms.ModelForm):
 
 
 class AttachmentForm(forms.ModelForm):
+    ALLOWED_EXTENSIONS = {
+        '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.txt', '.csv',
+        '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.zip',
+    }
+
     class Meta:
         model = Attachment
         fields = ('file', 'note')
@@ -70,6 +82,59 @@ class AttachmentForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        if not cleaned.get('file') and not cleaned.get('note', '').strip():
+        uploaded = cleaned.get('file')
+        if not uploaded and not cleaned.get('note', '').strip():
             raise forms.ValidationError('Attach a file or write a note (or both).')
+        if uploaded:
+            if uploaded.size > settings.MAX_ATTACHMENT_SIZE:
+                self.add_error('file', 'The maximum attachment size is 10 MB.')
+            ext = os.path.splitext(uploaded.name)[1].lower()
+            if ext not in self.ALLOWED_EXTENSIONS:
+                self.add_error('file', 'This file type is not allowed.')
+            elif not self._content_matches_extension(uploaded, ext):
+                self.add_error('file', 'The file contents do not match the selected file type.')
         return cleaned
+
+    @staticmethod
+    def _content_matches_extension(uploaded, ext):
+        """Check file signatures for binary formats and reject binary text."""
+        try:
+            head = uploaded.read(16)
+            uploaded.seek(0)
+        except (AttributeError, OSError):
+            return False
+
+        signatures = {
+            '.pdf': lambda data: data.startswith(b'%PDF-'),
+            '.png': lambda data: data.startswith(b'\x89PNG\r\n\x1a\n'),
+            '.jpg': lambda data: data.startswith(b'\xff\xd8\xff'),
+            '.jpeg': lambda data: data.startswith(b'\xff\xd8\xff'),
+            '.gif': lambda data: data.startswith((b'GIF87a', b'GIF89a')),
+            '.webp': lambda data: data.startswith(b'RIFF') and data[8:12] == b'WEBP',
+            '.zip': lambda data: data.startswith((b'PK\x03\x04', b'PK\x05\x06', b'PK\x07\x08')),
+            '.docx': lambda data: data.startswith(b'PK\x03\x04'),
+            '.xlsx': lambda data: data.startswith(b'PK\x03\x04'),
+            '.pptx': lambda data: data.startswith(b'PK\x03\x04'),
+            '.doc': lambda data: data.startswith(b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1'),
+            '.xls': lambda data: data.startswith(b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1'),
+            '.ppt': lambda data: data.startswith(b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1'),
+        }
+        if ext in signatures:
+            return signatures[ext](head)
+        if ext in {'.txt', '.csv'}:
+            return b'\x00' not in head
+        return False
+
+    def save(self, commit=True):
+        attachment = super().save(commit=False)
+        if attachment.file:
+            # Django's storage layer also normalizes names; strip path
+            # components and unsafe characters before handing it the name.
+            raw_name = os.path.basename(attachment.file.name.replace('\\', '/'))
+            stem, ext = os.path.splitext(raw_name)
+            stem = re.sub(r'[^A-Za-z0-9._-]+', '_', stem).strip('._-') or 'attachment'
+            attachment.file.name = f'{stem[:100]}{ext.lower()}'
+        if commit:
+            attachment.save()
+            self.save_m2m()
+        return attachment

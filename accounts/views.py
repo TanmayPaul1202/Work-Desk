@@ -2,12 +2,13 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
+from django.conf import settings
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.decorators.http import require_POST
 
-from tasks.models import Project, Task
+from tasks.models import Task
 
 from .forms import (AdminUserCreateForm, AdminUserEditForm, LoginForm,
                     ProfileForm, SignUpForm)
@@ -18,42 +19,27 @@ def home(request):
     """Public landing page."""
     if request.user.is_authenticated:
         return redirect('dashboard:home')
-    stats = {
-        'projects': Project.objects.count(),
-        'tasks': Task.objects.count(),
-        'done': Task.objects.filter(status=Task.Status.DONE).count(),
-    }
-    features = [
-        {'icon': 'fa-diagram-project', 'color': '#6d28d9', 'title': 'Kanban Boards',
-         'text': 'Drag-and-drop task boards with To Do, In Progress and Done columns.'},
-        {'icon': 'fa-chart-pie', 'color': '#0ea5e9', 'title': 'Live Analytics',
-         'text': 'Beautiful dashboards and charts that update as your team works.'},
-        {'icon': 'fa-robot', 'color': '#e11d48', 'title': 'AI Assistant',
-         'text': 'Smart priority, deadlines and standup summaries — no API key needed.'},
-        {'icon': 'fa-users-gear', 'color': '#0d9488', 'title': 'Role-Based Themes',
-         'text': 'Admins, Managers and Members each get a tailored, colorful workspace.'},
-        {'icon': 'fa-bell', 'color': '#f59e0b', 'title': 'Activity Feed',
-         'text': 'Track every comment, status change and update in real time.'},
-        {'icon': 'fa-mobile-screen', 'color': '#7c3aed', 'title': 'Fully Responsive',
-         'text': 'Works beautifully on desktop, tablet and mobile out of the box.'},
-    ]
-    return render(request, 'accounts/home.html', {'stats': stats, 'features': features})
+    return render(request, 'accounts/home.html')
 
 
 def about(request):
-    team = [
-        {'name': 'Aarav Sharma', 'role': 'Product Lead', 'icon': 'fa-user-tie', 'color': '#6d28d9'},
-        {'name': 'Isha Verma', 'role': 'Lead Engineer', 'icon': 'fa-user-gear', 'color': '#0d9488'},
-        {'name': 'Kabir Rao', 'role': 'UX Designer', 'icon': 'fa-user-pen', 'color': '#e11d48'},
-        {'name': 'Meera Nair', 'role': 'QA Specialist', 'icon': 'fa-user-check', 'color': '#0ea5e9'},
-    ]
-    return render(request, 'accounts/about.html', {'team': team})
+    return render(request, 'accounts/about.html', {'author': 'Tanmay Paul'})
 
 
 class AppLoginView(LoginView):
     template_name = 'accounts/login.html'
     authentication_form = LoginForm
     redirect_authenticated_user = True
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        demo_names = ('admin', 'manager', 'member')
+        demo_accounts_available = (
+            settings.DEBUG
+            and User.objects.filter(username__in=demo_names, is_demo=True).count() == len(demo_names)
+        )
+        context['demo_accounts_available'] = demo_accounts_available
+        return context
 
 
 class AppLogoutView(LogoutView):

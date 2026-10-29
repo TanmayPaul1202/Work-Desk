@@ -26,7 +26,8 @@
 
 <div class="alert alert-light border d-flex align-items-center gap-2 mb-3">
     <i class="fa-solid fa-hand-pointer text-primary-c"></i>
-    <span class="small text-muted">Tip: <strong>drag any card</strong> across columns to update its status — changes save automatically.</span>
+    <span class="small text-muted">Drag a card you can move to change its status or reorder the column.</span>
+    <span id="board-feedback" class="small ms-auto" role="status" aria-live="polite"></span>
 </div>
 
 <div id="kanban" class="board-scroll" data-move-url="{% url 'tasks:task_move' 0 %}">
@@ -38,7 +39,7 @@
         </div>
         <div class="col-body" style="min-height: 60px;">
             {% for task in col.tasks %}
-            <div class="task-card" data-id="{{ task.pk }}" data-status="{{ task.status }}" style="border-left-color: {{ task.priority_meta.color }}">
+            <div class="task-card" data-id="{{ task.pk }}" data-status="{{ task.status }}" data-can-move="{% if can_manage or task.assignee_id == user.pk %}true{% else %}false{% endif %}" style="border-left-color: {{ task.priority_meta.color }}">
                 <div class="d-flex justify-content-between align-items-start">
                     <span class="tt-wrap d-flex align-items-start gap-2">
                         <i class="fa-solid fa-grip-vertical drag-handle" title="Drag to move"></i>

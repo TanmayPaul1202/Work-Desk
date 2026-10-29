@@ -1,8 +1,8 @@
 {% extends 'base_app.html' %}
 {% load static %}
 
-{% block title %}AI Assistant — Task Management System{% endblock %}
-{% block page_title %}AI Assistant{% endblock %}
+{% block title %}Focus Coach — WorkDesk{% endblock %}
+{% block page_title %}Focus Coach{% endblock %}
 
 {% block app_content %}
 <!-- Hero -->
@@ -11,8 +11,8 @@
         <div class="row align-items-center">
             <div class="col-lg-8">
                 <span class="ai-orb mb-3" style="background: rgba(255,255,255,.2)"><i class="fa-solid fa-robot"></i></span>
-                <h2 class="fw-head mb-2">Your built-in AI Assistant</h2>
-                <p class="opacity-75 mb-0">Smart suggestions powered by on-device heuristics — <strong>no API key, no cost, fully private.</strong> Try the live analyzer below.</p>
+                <h2 class="fw-head mb-2">A little more signal, a little less noise.</h2>
+                <p class="opacity-75 mb-0">Private, explainable planning rules surface deadline risk, task suggestions and workload patterns. No external AI service or task data leaves this app.</p>
             </div>
             <div class="col-lg-4 text-lg-end d-none d-lg-block">
                 <i class="fa-solid fa-wand-magic-sparkles" style="font-size:5rem; opacity:.3"></i>
@@ -33,6 +33,25 @@
     </div>
     {% endfor %}
 </div>
+
+<section class="section-card p-4 mb-4" aria-labelledby="recommendations-title">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div><span class="eyebrow-label">Based on deadlines and priority</span><h3 id="recommendations-title" class="h5 fw-head mb-0">Recommended next actions</h3></div>
+        <span class="soft-pill"><i class="fa-solid fa-shield-halved me-1"></i>Private rules engine</span>
+    </div>
+    <div class="row g-2">
+        {% for action in focus_actions %}
+        <div class="col-md-6">
+            <a class="focus-action" href="{% url 'tasks:detail' action.task.pk %}">
+                <span class="focus-action-icon tone-{{ action.tone }}"><i class="fa-solid fa-arrow-right"></i></span>
+                <span class="min-w-0"><strong class="d-block text-truncate">{{ action.task.title }}</strong><small class="text-muted">{{ action.detail }} · {{ action.task.project.name }}</small></span>
+            </a>
+        </div>
+        {% empty %}
+        <div class="col-12"><p class="text-muted mb-0">No urgent or open work needs attention right now.</p></div>
+        {% endfor %}
+    </div>
+</section>
 
 <div class="row g-4">
     <!-- Live analyzer -->

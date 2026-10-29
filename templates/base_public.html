@@ -5,8 +5,8 @@
 <nav class="navbar navbar-expand-lg navbar-public sticky-top">
     <div class="container">
         <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'accounts:home' %}">
-            <span class="brand-logo"><i class="fa-solid fa-list-check"></i></span>
-            <span class="brand-name text-gradient">Task Management System</span>
+            <span class="brand-logo"><i class="fa-solid fa-circle-nodes"></i></span>
+            <span class="brand-name text-gradient">WorkDesk</span>
         </a>
         <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navmenu">
             <i class="fa-solid fa-bars"></i>
@@ -31,51 +31,43 @@
 
 {% block main %}{% endblock %}
 
-<footer class="site-footer pt-5 pb-4 mt-5">
+<footer class="site-footer">
     <div class="container">
-        <div class="row g-4">
-            <div class="col-lg-4">
-                <div class="d-flex align-items-center gap-2 mb-3">
-                    <span class="brand-logo"><i class="fa-solid fa-list-check"></i></span>
-                    <span class="brand-name text-white">Task Management System</span>
-                </div>
-                <p class="text-secondary">A modern task management system with Kanban boards, real-time analytics and a built-in AI assistant — built with Django.</p>
-                <div class="d-flex gap-2 mt-3">
-                    <a href="#" class="btn btn-sm btn-outline-light rounded-circle"><i class="fa-brands fa-github"></i></a>
-                    <a href="#" class="btn btn-sm btn-outline-light rounded-circle"><i class="fa-brands fa-youtube"></i></a>
-                    <a href="#" class="btn btn-sm btn-outline-light rounded-circle"><i class="fa-brands fa-twitter"></i></a>
-                    <a href="#" class="btn btn-sm btn-outline-light rounded-circle"><i class="fa-brands fa-linkedin-in"></i></a>
-                </div>
+        <div class="row g-4 g-lg-5 footer-main">
+            <div class="col-lg-5">
+                <a class="footer-brand" href="{% url 'accounts:home' %}">
+                    <span class="brand-logo"><i class="fa-solid fa-circle-nodes" aria-hidden="true"></i></span>
+                    <span class="brand-name">WorkDesk</span>
+                </a>
+                <p class="footer-summary">Projects, tasks, and team progress in one place. Keep the next step visible and the work moving.</p>
             </div>
-            <div class="col-6 col-lg-2">
-                <h6 class="text-white mb-3">Product</h6>
-                <ul class="list-unstyled d-grid gap-2">
-                    <li><a href="{% url 'accounts:home' %}#features">Features</a></li>
-                    <li><a href="{% url 'accounts:about' %}">About</a></li>
-                    <li><a href="{% url 'accounts:signup' %}">Get Started</a></li>
-                </ul>
-            </div>
-            <div class="col-6 col-lg-2">
-                <h6 class="text-white mb-3">Resources</h6>
-                <ul class="list-unstyled d-grid gap-2">
-                    <li><a href="#">Documentation</a></li>
-                    <li><a href="#">Source Code</a></li>
-                    <li><a href="#">Project Report</a></li>
-                </ul>
+            <div class="col-6 col-lg-3">
+                <h2 class="footer-heading">Explore</h2>
+                <nav aria-label="Footer navigation">
+                    <ul class="footer-links">
+                        <li><a href="{% url 'accounts:home' %}#features">Features</a></li>
+                        <li><a href="{% url 'accounts:about' %}">About WorkDesk</a></li>
+                        {% if user.is_authenticated %}
+                            <li><a href="{% url 'dashboard:home' %}">Dashboard</a></li>
+                        {% else %}
+                            <li><a href="{% url 'accounts:login' %}">Sign in</a></li>
+                        {% endif %}
+                    </ul>
+                </nav>
             </div>
             <div class="col-lg-4">
-                <h6 class="text-white mb-3">Stay in the loop</h6>
-                <p class="text-secondary small">Subscribe for product updates and tips.</p>
-                <div class="input-group">
-                    <input type="email" class="form-control" placeholder="you@example.com">
-                    <button class="btn btn-brand" type="button"><i class="fa-solid fa-paper-plane"></i></button>
-                </div>
+                <aside class="footer-note">
+                    <span class="footer-note-icon"><i class="fa-solid fa-compass" aria-hidden="true"></i></span>
+                    <div>
+                        <h2 class="footer-heading">Focus Coach</h2>
+                        <p>Suggestions come from local task and date rules. WorkDesk does not send task details to an external AI service.</p>
+                    </div>
+                </aside>
             </div>
         </div>
-        <hr class="border-secondary my-4">
-        <div class="d-flex flex-wrap justify-content-between gap-2 small text-secondary">
-            <span>&copy; {% now "Y" %} Task Management System. Built with Django &amp; ❤️.</span>
-            <span>Made for the LazyCoder community.</span>
+        <div class="footer-bottom">
+            <span>&copy; {% now "Y" %} WorkDesk</span>
+            <span>Original project credit: <b>Tanmay Paul</b></span>
         </div>
     </div>
 </footer>

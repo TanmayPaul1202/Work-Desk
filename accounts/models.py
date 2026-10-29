@@ -45,7 +45,7 @@ ROLE_THEMES = {
 
 DEFAULT_THEME = {
     'key': 'public',
-    'label': 'Task Management System',
+    'label': 'WorkDesk',
     'primary': '#4f46e5',
     'primary_dark': '#3730a3',
     'accent': '#7c3aed',
@@ -64,6 +64,7 @@ class User(AbstractUser):
     bio = models.TextField(blank=True)
     avatar = models.ImageField(upload_to='avatars/', blank=True, null=True)
     color = models.CharField(max_length=7, blank=True, help_text='Personal accent color hex')
+    is_demo = models.BooleanField(default=False, editable=False)
 
     @property
     def theme(self):

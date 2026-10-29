@@ -1,189 +1,114 @@
-﻿<p align="center">
-  <img src="docs/thumbnail.png" alt="Task Management System" width="860">
-</p>
+# WorkDesk
 
-# 📋 Task Management System
+**A clearer way to move team projects forward.** WorkDesk is a Django workspace for planning projects, coordinating tasks, and seeing progress across a team. It combines role-aware dashboards, collaborative Kanban boards, practical analytics, and a private, rule-based productivity assistant.
 
-A modern, full-stack **Task Management System** built with **Django**. It ships
-with drag-and-drop Kanban boards, live analytics dashboards, a built-in AI
-assistant (no API key required), and a distinct, colorful theme for every user
-role. The whole UI is custom-built (Bootstrap 5 + Font Awesome + Chart.js) — it
-does **not** use the default Django admin templates for the app experience.
+## Features
 
----
+- **Role-based workspace:** administrator, project manager, and member dashboards with server-controlled registration roles and permission checks.
+- **Projects and tasks:** create and manage projects, assign members, set task priority, category, due dates, and track progress through To Do, In Progress, Review, and Done.
+- **Kanban boards:** drag, drop, and reorder permitted tasks; board changes persist to the database.
+- **Collaboration:** add task comments, review activity, and submit files or notes to assigned work.
+- **Analytics:** dashboards summarize completion, workload, status, priority, category, deadlines, and project activity.
+- **Focus Coach:** local keyword and date rules suggest next actions and priorities and create standup summaries. It does not call an external AI service.
+- **Search and filters:** find and paginate project and task lists by relevant fields.
 
-## ✨ Features
+## Technology
 
-- **🎨 Role-based themes + unique dashboards** — Administrators (crimson/amber),
-  Project Managers (violet/blue) and Team Members (teal/green) each get their own
-  color scheme **and a completely different dashboard**:
-  - **Admin** → system control center: users-by-role, recent users, global health.
-  - **Manager** → team performance leaderboard, workload balancing, project health.
-  - **Member** → personal focus: completion ring, my active tasks, my deadlines.
-- **🔑 Real permissions** — Only Admins/Managers can create projects and create &
-  assign tasks. Members (employees) work on assigned tasks, update status on the
-  board, upload **files & notes**, and comment — but cannot create/edit tasks.
-- **📎 File & note attachments** — Members submit work (files or text notes) on a
-  task; everyone can review and comment.
-- **🗂️ Kanban boards** — Real drag-and-drop between *To Do → In Progress →
-  Review → Done* (SortableJS), with instant AJAX persistence.
-- **📊 Live analytics** — Completion trend, status doughnut, priority bar,
-  category polar chart and team workload (Chart.js), all fed by seeded data.
-- **🤖 Built-in AI assistant (no API key)** — A local, rule-based engine that:
-  - Suggests **priority** from wording + deadline
-  - Auto-detects **category** (Frontend, Backend, Database, …)
-  - Estimates **effort** in hours
-  - Parses **natural-language dates** ("tomorrow", "next friday", "in 3 days")
-  - Generates a **daily standup** and **workload balancing** advice
-- **👥 Projects, tasks, comments & activity feed** with role-based visibility.
-- **🔐 Custom authentication** — Sign up, log in, profile management, custom
-  `User` model with roles, avatars and accent colors.
-- **🧭 Public site with navbar** — Landing page, Features, About Us, Login and
-  Sign Up — separate from the authenticated app shell.
-- **📱 Fully responsive** — Works cleanly on desktop, tablet and mobile.
-- **🖼️ Icon & image rich** — Font Awesome icons everywhere, gradient hero,
-  auto-generated avatars (DiceBear), colorful cards and empty states.
+- Python 3.12+ and Django 5.2
+- SQLite for local development; PostgreSQL supported through environment configuration
+- Django templates, Bootstrap, custom CSS and JavaScript
+- Chart.js for charts and SortableJS for Kanban interactions
+- Pillow for image handling
+- Gunicorn, WhiteNoise, and Psycopg in `requirements-production.txt`
 
----
+The project follows Django’s model-template-view pattern. Its main apps are `accounts`, `tasks`, `dashboard`, and `ai_assistant`, under the `config` project package.
 
-## 🛠️ Tech Stack
+## Run locally
 
-| Layer      | Technology                                   |
-|------------|----------------------------------------------|
-| Backend    | Django 5.2 (Python 3.12+)                     |
-| Database   | SQLite (default, zero-config)                 |
-| Frontend   | Bootstrap 5.3, Font Awesome 6.5, Google Fonts |
-| Charts     | Chart.js 4                                    |
-| Drag & drop| SortableJS                                    |
-| Images     | Pillow (avatar uploads)                        |
+Python 3.12 or newer is required. Node.js is not needed. From the repository root:
 
----
+```bash
+python -m venv .venv
+```
 
-## 🚀 Getting Started
+Activate the environment using the command for your shell, then install the development requirements and initialize the database:
 
-### 1. Prerequisites
-- **Python 3.12+** installed
-- (Recommended) a virtual environment
+```bash
+# macOS / Linux
+source .venv/bin/activate
+```
 
-### 2. Set up the environment
-
-**Windows (PowerShell):**
 ```powershell
-# from the project root
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
 ```
 
-**macOS / Linux:**
 ```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-```
-
-### 3. Set up the database
-```bash
+python -m pip install -r requirements.txt
 python manage.py migrate
-```
-
-### 4. Seed demo data (recommended)
-This fills the app with privacy-safe demo users, projects, ~70 tasks, comments
-and activity so every chart and board looks great instantly:
-```bash
 python manage.py seed_demo
-```
-
-### 5. Run the development server
-```bash
 python manage.py runserver
 ```
 
-Now open **http://127.0.0.1:8000/** 🎉
+Open <http://127.0.0.1:8000/>. Django uses SQLite by default. For local environment-file configuration, copy `.env.example` to `.env`; the latter is ignored by Git and takes effect without overriding variables already set by your shell.
 
----
+### Demo accounts
 
-## 🔑 Demo Accounts
+`python manage.py seed_demo` creates fictional data and these local demo accounts:
 
-After running `seed_demo`, log in with any of these (all use the same password):
+| Username | Password | Role |
+| --- | --- | --- |
+| `admin` | `demo12345` | Administrator |
+| `manager` | `demo12345` | Project manager |
+| `member` | `demo12345` | Team member |
 
-| Username  | Password    | Role              | Theme            |
-|-----------|-------------|-------------------|------------------|
-| `admin`   | `demo12345` | Administrator     | Crimson / Amber  |
-| `manager` | `demo12345` | Project Manager   | Violet / Blue    |
-| `member`  | `demo12345` | Team Member       | Teal / Green     |
+Use these only for local exploration. Do not seed demo accounts in a deployed environment. Seeding is idempotent and does not clear existing records. `python manage.py seed_demo --reset` rebuilds only records explicitly marked as demo data.
 
-> On the login page you can **click a demo account to auto-fill** the form.
+## Configuration and deployment
 
-The **Admin Panel** (Django admin) is available at `/django-admin/` for the
-`admin` user.
+Settings are read from process environment variables, with an ignored local `.env` file supported for development. To connect to Supabase, open your project dashboard, choose **Connect**, select **Session pooler**, copy its URI connection string, and replace the password placeholder locally. Percent-encode reserved characters in the password. Put the complete value in `DATABASE_URL` in `.env` and add `?sslmode=require` (or preserve an existing SSL query parameter). Do not paste credentials into source files, commit `.env`, or send the connection string in chat. With `DATABASE_URL` empty or unset, Django keeps using the local SQLite fallback.
 
----
+Install production dependencies and prepare the database and static files:
 
-## 🔒 Privacy & Safety of Demo Data
-
-All seeded data is **fictional and privacy-safe** — every account uses an
-`@example.com` email address and the placeholder phone number `0000000000`.
-No real personal identity is ever exposed, which keeps demo videos safe to
-publish.
-
-To re-seed at any time (this clears previous demo data first):
 ```bash
-python manage.py seed_demo          # reset + seed
-python manage.py seed_demo --keep   # add without clearing
+python -m pip install -r requirements-production.txt
+python manage.py migrate --noinput
+python manage.py collectstatic --noinput
+gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3
 ```
 
----
+The repository includes a `Dockerfile` and a database readiness endpoint at `/healthz/`. The image build and a live PostgreSQL deployment have not been verified in this environment. Uploaded files must remain private; do not expose the configured media directory as a public static directory. See [security and deployment configuration](docs/SECURITY_CONFIGURATION.md) for details.
 
-## 📁 Project Structure
+## Security
 
-```
-TaskManagementSystem/
-├── config/            # Django project settings & root URLs
-├── accounts/          # Custom User, auth, profiles, roles, seed_demo command
-├── tasks/             # Projects, Tasks, Comments, Activity, Kanban board
-├── dashboard/         # Analytics dashboard (charts & KPIs)
-├── ai_assistant/      # Local rule-based AI engine (no API key)
-├── templates/         # All HTML (base, public site, app shell, pages)
-├── static/            # CSS design system, JS (board, charts, app)
-├── manage.py
-├── requirements.txt
-└── README.md
-```
+Public sign-up assigns the member role server-side. Administrative role changes are restricted to authorized administrators, and data access is scoped by role and object permissions. Attachments are limited to 10 MiB, checked against an extension allowlist with basic signature checks for common binary formats, and downloaded through authenticated, permission-checked views. This validation is not malware scanning.
 
----
+Keep production secrets in the deployment platform’s secret store, use HTTPS, keep the database private, and persist and back up private media storage. Review deployment-specific settings before launch.
 
-## 🧠 How the AI Works (No API Key)
+## Tests and checks
 
-The assistant lives in `ai_assistant/engine.py`. It uses keyword dictionaries,
-date math and simple scoring — everything runs **locally and offline**, so
-there are no external API calls, keys or costs. Try it live on the
-**AI Assistant** page or while creating a task (suggestions appear as you type).
+Run the Django test suite and consistency checks from the repository root:
 
----
-
-## 🎥 Tips for Recording a Demo
-
-1. Run `seed_demo`, then log in as **manager** to show projects + analytics.
-2. Open a project board and **drag a card** across columns (auto-saves).
-3. Create a task and watch the **AI suggestions** update as you type.
-4. Log in as **admin** vs **member** to show the **theme switch** per role.
-5. Visit **AI Assistant** to demo the standup + workload balancing.
-
----
-
-## 📑 Project Report
-
-A detailed **59-page project report** (with system architecture, DFDs, ER,
-class, sequence, activity & deployment diagrams, database design, testing and
-more) is included at:
-
-```
-report/Task_Management_System_Project_Report.docx
+```bash
+python manage.py test
+python manage.py check
+python manage.py makemigrations --check --dry-run
 ```
 
----
+The tests cover registration and role boundaries, object permissions, task and project workflows, board ordering, assistant data scope, and upload/download behavior.
 
-## 📄 License
+## Project layout
 
-Free to use for learning and your own projects. Built with ❤️ by Tanmay Paul
+```text
+accounts/       users, roles, authentication, account views
+tasks/          projects, tasks, comments, attachments, activity
+dashboard/      role-specific dashboards and analytics
+ai_assistant/   local rule-based Focus Coach
+config/         Django settings, URLs, WSGI, health endpoint
+templates/      Django HTML templates
+static/         styles, scripts, and bundled front-end libraries
+docs/           security and deployment configuration
+report/         supplementary project report document
+```
+
+The available `docs/thumbnail.png` is a legacy promotional graphic rather than a screenshot of the current WorkDesk interface, so it is not presented as a product preview. The DOCX in `report/` contains unfilled academic placeholders and is not a verified report of this customized application.

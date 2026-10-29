@@ -11,19 +11,17 @@ class SignUpForm(UserCreationForm):
     first_name = forms.CharField(max_length=30, required=True)
     last_name = forms.CharField(max_length=30, required=True)
     email = forms.EmailField(required=True)
-    role = forms.ChoiceField(choices=Role.choices, initial=Role.MEMBER)
     job_title = forms.CharField(max_length=80, required=False)
 
     class Meta:
         model = User
-        fields = ('username', 'first_name', 'last_name', 'email', 'role',
+        fields = ('username', 'first_name', 'last_name', 'email',
                   'job_title', 'password1', 'password2')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for name, field in self.fields.items():
-            css = 'form-select form-select-lg' if name == 'role' else BASE_INPUT
-            field.widget.attrs.update({'class': css})
+            field.widget.attrs.update({'class': BASE_INPUT})
             field.widget.attrs.setdefault('placeholder', field.label)
 
     def clean_email(self):
@@ -37,7 +35,9 @@ class SignUpForm(UserCreationForm):
         user.email = self.cleaned_data['email']
         user.first_name = self.cleaned_data['first_name']
         user.last_name = self.cleaned_data['last_name']
-        user.role = self.cleaned_data['role']
+        # Public signup always creates a least-privileged account. Never trust
+        # a role supplied in POST data.
+        user.role = Role.MEMBER
         user.job_title = self.cleaned_data.get('job_title', '')
         if commit:
             user.save()

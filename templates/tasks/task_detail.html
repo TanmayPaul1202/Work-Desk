@@ -1,7 +1,7 @@
 {% extends 'base_app.html' %}
 {% load static humanize %}
 
-{% block title %}{{ task.title }} — Task Management System{% endblock %}
+{% block title %}{{ task.title }} — WorkDesk{% endblock %}
 {% block page_title %}Task Details{% endblock %}
 
 {% block app_content %}
@@ -98,9 +98,9 @@
                             {% if att.note %}<div class="mt-1">{{ att.note|linebreaksbr }}</div>{% endif %}
                             {% if att.file %}
                                 {% if att.is_image %}
-                                <a href="{{ att.file.url }}" target="_blank" class="d-inline-block mt-2"><img src="{{ att.file.url }}" alt="{{ att.filename }}" style="max-height:140px; border-radius:10px; border:1px solid var(--line);"></a>
+                                <a href="{% url 'tasks:attachment_download' att.pk %}" class="d-inline-block mt-2"><img src="{{ att.file.url }}" alt="{{ att.filename }}" style="max-height:140px; border-radius:10px; border:1px solid var(--line);"></a>
                                 {% else %}
-                                <a href="{{ att.file.url }}" target="_blank" class="btn btn-sm btn-ghost mt-2"><i class="fa-solid {{ att.icon }} me-1"></i>{{ att.filename }}</a>
+                                <a href="{% url 'tasks:attachment_download' att.pk %}" class="btn btn-sm btn-ghost mt-2"><i class="fa-solid {{ att.icon }} me-1"></i>{{ att.filename }}</a>
                                 {% endif %}
                             {% endif %}
                         </div>

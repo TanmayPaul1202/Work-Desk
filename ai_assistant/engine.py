@@ -232,12 +232,17 @@ def generate_standup(user, tasks):
     """Generate a text standup summary for a user's tasks."""
     from tasks.models import Task
 
-    done_recent = [t for t in tasks if t.status == Task.Status.DONE]
+    today = timezone.localdate()
+    done_recent = [t for t in tasks if t.status == Task.Status.DONE and t.completed_at
+                   and t.completed_at.date() >= today - timedelta(days=1)]
     in_progress = [t for t in tasks if t.status == Task.Status.IN_PROGRESS]
     todo = [t for t in tasks if t.status == Task.Status.TODO]
     blockers = [t for t in tasks if t.is_overdue]
+    in_progress.sort(key=lambda t: (-t.priority_rank, t.due_date or date.max))
+    todo.sort(key=lambda t: (t.due_date or date.max, -t.priority_rank))
+    done_recent.sort(key=lambda t: t.completed_at, reverse=True)
 
-    lines = [f"Standup for {user.display_name} — {date.today():%b %d, %Y}", '']
+    lines = [f"Standup for {user.display_name} — {today:%b %d, %Y}", '']
     lines.append('✅ Recently completed:')
     lines += [f'   • {t.title}' for t in done_recent[:3]] or ['   • Nothing yet']
     lines.append('')
@@ -251,3 +256,41 @@ def generate_standup(user, tasks):
         lines.append('⛔ Blockers / overdue:')
         lines += [f'   • {t.title}' for t in blockers[:3]]
     return '\n'.join(lines)
+
+
+def recommend_actions(user, tasks, limit=4):
+    """Return explainable, deadline-first actions for a user's workspace."""
+    from tasks.models import Task
+
+    today = timezone.localdate()
+    open_tasks = [task for task in tasks if task.status != Task.Status.DONE]
+
+    def urgency(task):
+        if task.is_overdue:
+            return 0
+        if task.due_date and task.due_date <= today + timedelta(days=2):
+            return 1
+        if task.priority == Task.Priority.URGENT:
+            return 2
+        if not task.assignee:
+            return 3
+        return 4
+
+    open_tasks.sort(key=lambda task: (
+        urgency(task), task.due_date or date.max, -task.priority_rank, task.pk or 0
+    ))
+    actions = []
+    for task in open_tasks[:limit]:
+        level = urgency(task)
+        if level == 0:
+            detail, tone = f"Past due · {task.due_date:%b} {task.due_date.day}", 'danger'
+        elif level == 1:
+            detail, tone = f"Due soon · {task.due_date:%b} {task.due_date.day}", 'warning'
+        elif level == 2:
+            detail, tone = 'Urgent priority', 'danger'
+        elif level == 3:
+            detail, tone = 'Needs an owner', 'info'
+        else:
+            detail, tone = task.get_status_display(), 'neutral'
+        actions.append({'task': task, 'detail': detail, 'tone': tone})
+    return actions

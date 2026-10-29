@@ -219,6 +219,8 @@ def _dashboard_context(request, tasks, projects_qs, *, scope_label, subtitle,
         [t for t in tasks if t.status != Task.Status.DONE],
         key=lambda t: (-t.priority_rank, t.due_date or timezone.now().date()),
     )[:6]
+    focus_tasks = ([task for task in tasks if task.assignee_id == request.user.id]
+                   if request.user.is_member() else tasks)
 
     ctx = {
         'greeting_name': request.user.first_name or request.user.username,
@@ -232,6 +234,7 @@ def _dashboard_context(request, tasks, projects_qs, *, scope_label, subtitle,
         'category_rows': category_rows,
         'rating_bars': _rating_bars(projects_qs, tasks),
         'active_tasks': active_tasks,
+        'focus_actions': engine.recommend_actions(request.user, focus_tasks),
         'can_add': can_add,
         'recent_activity': activity_qs[:6],
         'charts_json': json.dumps(charts),

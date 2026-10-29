@@ -14,23 +14,28 @@ from . import engine
 def assistant(request):
     tasks = list(_visible_tasks(request.user).select_related('assignee', 'project'))
     members = User.objects.all()
+    if request.user.is_member():
+        members = members.filter(pk=request.user.pk)
 
     standup = engine.generate_standup(
         request.user,
         [t for t in tasks if t.assignee_id == request.user.id],
     )
     workload = engine.workload_analysis(members, tasks)
+    focus_tasks = ([task for task in tasks if task.assignee_id == request.user.id]
+                   if request.user.is_member() else tasks)
 
     ctx = {
         'standup': standup,
         'workload': workload,
+        'focus_actions': engine.recommend_actions(request.user, focus_tasks),
         'features': [
             {'icon': 'fa-wand-magic-sparkles', 'color': '#6d28d9', 'title': 'Smart Priority',
              'text': 'Suggests priority from the task wording and deadline.'},
             {'icon': 'fa-tags', 'color': '#0ea5e9', 'title': 'Auto Category',
              'text': 'Detects Frontend, Backend, Database and more automatically.'},
-            {'icon': 'fa-clock', 'color': '#0d9488', 'title': 'Effort Estimate',
-             'text': 'Predicts rough hours so you can plan sprints.'},
+            {'icon': 'fa-clock', 'color': '#0d9488', 'title': 'Effort Hint',
+             'text': 'Suggests a rough hour estimate from the task wording.'},
             {'icon': 'fa-calendar-day', 'color': '#f59e0b', 'title': 'Natural Dates',
              'text': 'Type “next friday” or “in 3 days” and get a real date.'},
         ],

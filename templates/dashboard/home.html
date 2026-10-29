@@ -1,7 +1,7 @@
-﻿{% extends 'base_app.html' %}
+{% extends 'base_app.html' %}
 {% load static humanize %}
 
-{% block title %}{{ scope_label }} — Task Management System{% endblock %}
+{% block title %}{{ scope_label }} — WorkDesk{% endblock %}
 {% block page_title %}{{ scope_label }}{% endblock %}
 
 {% block app_content %}
@@ -77,6 +77,30 @@
                 {% endfor %}
             </div>
         </div>
+    </div>
+
+    <div class="col-12">
+        <section class="d-card p-4 focus-queue" aria-labelledby="focus-title">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <span class="eyebrow-label">A clear next step</span>
+                    <h5 id="focus-title" class="fw-head mb-0">Focus queue</h5>
+                </div>
+                <a href="{% url 'ai_assistant:assistant' %}" class="btn btn-soft btn-sm"><i class="fa-solid fa-compass me-1"></i>Open Focus Coach</a>
+            </div>
+            <div class="row g-2">
+                {% for action in focus_actions %}
+                <div class="col-md-6 col-xl-3">
+                    <a class="focus-action" href="{% url 'tasks:detail' action.task.pk %}">
+                        <span class="focus-action-icon tone-{{ action.tone }}"><i class="fa-solid fa-arrow-right"></i></span>
+                        <span class="min-w-0"><strong class="d-block text-truncate">{{ action.task.title }}</strong><small class="text-muted">{{ action.detail }} · {{ action.task.project.name }}</small></span>
+                    </a>
+                </div>
+                {% empty %}
+                <div class="col-12"><p class="text-muted mb-0">Your open work has no immediate deadline or priority flags. Keep the queue moving at a steady pace.</p></div>
+                {% endfor %}
+            </div>
+        </section>
     </div>
 
     <!-- ===== ROW 2 : trend + weekly + tasks ===== -->

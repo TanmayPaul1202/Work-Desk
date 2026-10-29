@@ -19,11 +19,15 @@ class Project(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
                               related_name='owned_projects')
     members = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='projects', blank=True)
+    is_demo = models.BooleanField(default=False, editable=False)
     due_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['key'], name='unique_project_key'),
+        ]
 
     def __str__(self):
         return f'{self.key} · {self.name}'
@@ -33,11 +37,13 @@ class Project(models.Model):
 
     @property
     def task_count(self):
-        return self.tasks.count()
+        return self.total if hasattr(self, 'total') else self.tasks.count()
 
     @property
     def done_count(self):
-        return self.tasks.filter(status=Task.Status.DONE).count()
+        return self.completed if hasattr(self, 'completed') else self.tasks.filter(
+            status=Task.Status.DONE
+        ).count()
 
     @property
     def progress(self):
@@ -87,9 +93,14 @@ class Task(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
     completed_at = models.DateTimeField(null=True, blank=True)
+    is_demo = models.BooleanField(default=False, editable=False)
 
     class Meta:
         ordering = ['order', '-created_at']
+        indexes = [
+            models.Index(fields=['project', 'status', 'order'], name='task_board_order_idx'),
+            models.Index(fields=['assignee', 'status', 'due_date'], name='task_assignee_due_idx'),
+        ]
 
     def __str__(self):
         return self.title
@@ -159,6 +170,7 @@ class Attachment(models.Model):
     """
     task = models.ForeignKey('Task', on_delete=models.CASCADE, related_name='attachments')
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    is_demo = models.BooleanField(default=False, editable=False)
     file = models.FileField(upload_to='attachments/%Y/%m/', blank=True, null=True)
     note = models.TextField(blank=True)
     created_at = models.DateTimeField(default=timezone.now)
@@ -199,6 +211,7 @@ class Attachment(models.Model):
 class Comment(models.Model):
     task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name='comments')
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    is_demo = models.BooleanField(default=False, editable=False)
     body = models.TextField()
     created_at = models.DateTimeField(default=timezone.now)
 
@@ -211,6 +224,7 @@ class Comment(models.Model):
 
 class Activity(models.Model):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    is_demo = models.BooleanField(default=False, editable=False)
     verb = models.CharField(max_length=200)
     project = models.ForeignKey(Project, on_delete=models.CASCADE, null=True, blank=True,
                                 related_name='activities')
