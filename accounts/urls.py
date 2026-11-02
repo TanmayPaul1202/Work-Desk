@@ -7,6 +7,7 @@ app_name = 'accounts'
 urlpatterns = [
     path('', views.home, name='home'),
     path('about/', views.about, name='about'),
+    path('contact/', views.contact, name='contact'),
     path('privacy/', views.privacy_policy, name='privacy_policy'),
     path('terms/', views.terms_of_service, name='terms'),
     path('cookies/', views.cookies_policy, name='cookies_policy'),

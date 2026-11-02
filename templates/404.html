@@ -1,0 +1,7 @@
+{% extends 'base_public.html' %}
+{% block title %}Page not found — WorkDesk{% endblock %}
+{% block meta_description %}The page you requested could not be found. Return to WorkDesk to continue.{% endblock %}
+{% block meta_robots %}<meta name="robots" content="noindex, follow">{% endblock %}
+{% block main %}
+<section class="legal-page"><div class="container legal-container"><header class="legal-header"><span class="legal-kicker">404</span><h1>Page not found</h1><p>This page may have moved or the address may be incorrect.</p><a class="btn btn-brand" href="{% url 'accounts:home' %}">Return to WorkDesk</a></header></div></section>
+{% endblock %}

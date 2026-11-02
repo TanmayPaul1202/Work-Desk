@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block extra_head %}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"WorkDesk","url":"{{ public_base_url|escapejs }}"}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&display=swap" rel="stylesheet">
@@ -73,6 +74,8 @@
             </div>
         </div>
         <nav class="footer-policy-row" aria-label="Policies and privacy">
+            <a href="{% url 'accounts:contact' %}">Contact</a>
+            {% if ga4_measurement_id %}<button type="button" class="btn btn-link p-0" id="analytics-preferences">Analytics settings</button>{% endif %}
             <a href="{% url 'accounts:privacy_policy' %}">Privacy Policy</a>
             <a href="{% url 'accounts:terms' %}">Terms of Service</a>
             <a href="{% url 'accounts:cookies_policy' %}">Cookies Policy</a>

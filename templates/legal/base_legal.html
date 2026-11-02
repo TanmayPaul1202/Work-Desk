@@ -1,6 +1,7 @@
 {% extends 'base_public.html' %}
 {% block title %}{% block legal_title %}WorkDesk policies{% endblock %}{% endblock %}
 {% block main %}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"{{ public_base_url|escapejs }}/"},{"@type":"ListItem","position":2,"name":"{% block breadcrumb_name %}WorkDesk policies{% endblock %}","item":"{{ canonical_url|escapejs }}"}]}</script>
 <section class="legal-page">
     <div class="container legal-container">
         <header class="legal-header">

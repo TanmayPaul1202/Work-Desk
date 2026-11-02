@@ -5,7 +5,22 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}WorkDesk{% endblock %}</title>
-    <meta name="description" content="WorkDesk is a clear, collaborative workspace for projects, team boards and focused progress.">
+    <meta name="description" content="{% block meta_description %}WorkDesk keeps projects, tasks, team collaboration, and progress in one clear workspace.{% endblock %}">
+    {% block meta_robots %}<meta name="robots" content="index, follow, max-image-preview:large">{% endblock %}
+    {% block canonical_tag %}<link rel="canonical" href="{{ canonical_url }}">{% endblock %}
+    {% if google_site_verification %}<meta name="google-site-verification" content="{{ google_site_verification }}">{% endif %}
+    <meta property="og:type" content="{% block og_type %}website{% endblock %}">
+    <meta property="og:site_name" content="WorkDesk">
+    <meta property="og:title" content="{% block og_title %}WorkDesk{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}{% block base_og_description %}WorkDesk keeps projects, tasks, team collaboration, and progress in one clear workspace.{% endblock %}{% endblock %}">
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta property="og:image" content="{{ public_base_url }}{% static 'img/workdesk-social.png' %}">
+    <meta property="og:image:alt" content="WorkDesk project board with tasks in progress and a clear team workflow">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{% block twitter_title %}WorkDesk{% endblock %}">
+    <meta name="twitter:description" content="{% block twitter_description %}WorkDesk keeps projects, tasks, team collaboration, and progress in one clear workspace.{% endblock %}">
+    <meta name="twitter:image" content="{{ public_base_url }}{% static 'img/workdesk-social.png' %}">
+    <meta name="twitter:image:alt" content="WorkDesk project board with tasks in progress and a clear team workflow">
 
     <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
 
@@ -33,6 +48,51 @@
         </div>
         {% endfor %}
     </div>
+    {% endif %}
+
+    {% if ga4_measurement_id and not user.is_authenticated %}
+    <section id="analytics-consent" class="analytics-consent" role="region" aria-label="Optional analytics" hidden>
+        <p>WorkDesk can use Google Analytics to understand site visits. Analytics stays off unless you choose to allow it. <a href="{% url 'accounts:privacy_policy' %}">Privacy details</a>.</p>
+        <button type="button" class="btn btn-brand" id="analytics-accept">Allow analytics</button>
+        <button type="button" class="btn btn-outline-secondary" id="analytics-reject">No thanks</button>
+    </section>
+    <script>
+    (() => {
+      const key = 'workdesk-analytics-consent';
+      const banner = document.getElementById('analytics-consent');
+      const preferences = document.getElementById('analytics-preferences');
+      let choice = '';
+      try { choice = localStorage.getItem(key) || ''; } catch (error) { /* Storage can be disabled by the browser. */ }
+      if (!choice) banner.hidden = false;
+      const loadAnalytics = () => {
+        if (window.workdeskAnalyticsLoaded) return;
+        window.workdeskAnalyticsLoaded = true;
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        window.gtag = gtag;
+        gtag('js', new Date());
+        gtag('config', '{{ ga4_measurement_id|escapejs }}', {anonymize_ip: true});
+        const script = document.createElement('script');
+        script.async = true;
+        script.src = 'https://www.googletagmanager.com/gtag/js?id={{ ga4_measurement_id|urlencode }}';
+        document.head.appendChild(script);
+      };
+      if (choice === 'accepted') loadAnalytics();
+      document.getElementById('analytics-accept').addEventListener('click', () => {
+        try { localStorage.setItem(key, 'accepted'); } catch (error) { /* Keep the current-page choice. */ }
+        banner.hidden = true; loadAnalytics();
+      });
+      document.getElementById('analytics-reject').addEventListener('click', () => {
+        try { localStorage.setItem(key, 'rejected'); } catch (error) { /* Keep the current-page choice. */ }
+        if (window.gtag) window.gtag('consent', 'update', {analytics_storage: 'denied'});
+        banner.hidden = true;
+      });
+      if (preferences) preferences.addEventListener('click', () => {
+        banner.hidden = false;
+        document.getElementById('analytics-accept').focus();
+      });
+    })();
+    </script>
     {% endif %}
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

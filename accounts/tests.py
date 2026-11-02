@@ -4,6 +4,14 @@ from django.core.management import call_command
 
 from tasks.models import Project, Task
 from .models import Role, User
+from .forms import LEGAL_POLICY_VERSION
+from django.utils import timezone
+
+
+def create_user(*args, **kwargs):
+    kwargs.setdefault('legal_acceptance_at', timezone.now())
+    kwargs.setdefault('legal_acceptance_version', LEGAL_POLICY_VERSION)
+    return User.objects.create_user(*args, **kwargs)
 
 
 class AccountSecurityTests(TestCase):
@@ -16,6 +24,7 @@ class AccountSecurityTests(TestCase):
             'role': Role.ADMIN,
             'password1': 'A-Strong-Passphrase-531!',
             'password2': 'A-Strong-Passphrase-531!',
+            'accept_legal': 'on',
         })
 
         self.assertRedirects(response, reverse('dashboard:home'))
@@ -30,7 +39,7 @@ class AccountSecurityTests(TestCase):
         self.assertNotContains(response, 'name="role"', html=False)
 
     def test_member_cannot_open_admin_user_management(self):
-        member = User.objects.create_user('member', password='safe-password', role=Role.MEMBER)
+        member = create_user('member', password='safe-password', role=Role.MEMBER)
         self.client.force_login(member)
 
         response = self.client.get(reverse('accounts:user_list'))
@@ -38,8 +47,8 @@ class AccountSecurityTests(TestCase):
         self.assertRedirects(response, reverse('dashboard:home'))
 
     def test_member_cannot_change_another_users_role(self):
-        member = User.objects.create_user('member', password='safe-password', role=Role.MEMBER)
-        target = User.objects.create_user('target', password='safe-password', role=Role.MEMBER)
+        member = create_user('member', password='safe-password', role=Role.MEMBER)
+        target = create_user('target', password='safe-password', role=Role.MEMBER)
         self.client.force_login(member)
 
         response = self.client.post(reverse('accounts:user_edit', args=[target.pk]), {
@@ -52,8 +61,8 @@ class AccountSecurityTests(TestCase):
         self.assertEqual(target.role, Role.MEMBER)
 
     def test_admin_can_assign_privileged_role(self):
-        admin = User.objects.create_user('admin', password='safe-password', role=Role.ADMIN)
-        target = User.objects.create_user('target', password='safe-password', role=Role.MEMBER)
+        admin = create_user('admin', password='safe-password', role=Role.ADMIN)
+        target = create_user('target', password='safe-password', role=Role.MEMBER)
         self.client.force_login(admin)
 
         response = self.client.post(reverse('accounts:user_edit', args=[target.pk]), {
@@ -66,8 +75,8 @@ class AccountSecurityTests(TestCase):
         self.assertEqual(target.role, Role.MANAGER)
 
     def test_profile_post_only_changes_logged_in_users_profile(self):
-        user = User.objects.create_user('member', password='safe-password', role=Role.MEMBER)
-        other = User.objects.create_user('other', password='safe-password', role=Role.MEMBER)
+        user = create_user('member', password='safe-password', role=Role.MEMBER)
+        other = create_user('other', password='safe-password', role=Role.MEMBER)
         self.client.force_login(user)
 
         response = self.client.post(reverse('accounts:profile'), {
@@ -92,7 +101,7 @@ class AccountSecurityTests(TestCase):
         self.assertContains(response, '4')
 
     def test_demo_seed_is_idempotent_and_reset_preserves_non_demo_data(self):
-        owner = User.objects.create_user('project-owner', password='safe-password', role=Role.MANAGER)
+        owner = create_user('project-owner', password='safe-password', role=Role.MANAGER)
         project = Project.objects.create(name='Customer work', key='CUST', owner=owner)
         task = Task.objects.create(title='Keep this task', project=project, reporter=owner)
 

@@ -1,16 +1,22 @@
 {% extends 'legal/base_legal.html' %}
 {% block legal_title %}Cookies Policy — WorkDesk{% endblock %}
+{% block meta_description %}Learn about WorkDesk’s essential sign-in cookies and optional analytics choice.{% endblock %}
+{% block og_title %}Cookies Policy — WorkDesk{% endblock %}
+{% block twitter_title %}Cookies Policy — WorkDesk{% endblock %}
+{% block og_description %}WorkDesk uses essential cookies and loads optional analytics only with consent when configured.{% endblock %}
+{% block twitter_description %}WorkDesk uses essential cookies and loads optional analytics only with consent when configured.{% endblock %}
+{% block breadcrumb_name %}Cookies Policy{% endblock %}
 {% block legal_heading %}Cookies Policy{% endblock %}
 {% block legal_content %}
-<p class="legal-lead">WorkDesk currently uses only cookies needed for security and signed-in sessions. It does not use analytics or advertising cookies.</p>
+<p class="legal-lead">WorkDesk uses cookies needed for security and signed-in sessions. When GA4 is configured, optional analytics is loaded only after you opt in. No advertising cookies are used.</p>
 <h2>Cookies used</h2>
 <ul>
     <li><strong>Sign-in cookie:</strong> keeps your WorkDesk session active while you use your account.</li>
     <li><strong>Form security cookie:</strong> helps protect WorkDesk forms and account actions from forged requests.</li>
 </ul>
-<p>These cookies support core security and account features. No optional cookie-consent banner is shown because the current application does not set optional analytics or advertising cookies. If optional tracking or storage is added, it must be reviewed and blocked until the required consent is obtained.</p>
+<p>These cookies support core security and account features. A choice banner appears when GA4 is configured; analytics remains unloaded unless accepted. Use Analytics settings in the footer to change your choice later. Clearing site storage also resets your choice; clear Google Analytics cookies in your browser to remove any previously stored analytics cookies.</p>
 <h2>Third-party requests</h2>
-<p>Bootstrap styles/scripts are loaded from jsDelivr and Font Awesome from cdnjs. These are external asset requests, not embedded frames, and WorkDesk does not intentionally use them to set analytics cookies. The providers may receive standard request data. WorkDesk’s Google Fonts and remote avatar requests have been removed.</p>
+<p>Bootstrap styles/scripts are loaded from jsDelivr, Font Awesome from cdnjs, and a display font from Google Fonts. These are external asset requests, not embedded frames, and WorkDesk does not intentionally use them to set analytics cookies. The providers may receive standard request data. Generated avatars are rendered locally.</p>
 <h2>Managing cookies</h2>
 <p>You can clear or block cookies in your browser. Blocking the session or CSRF cookie can prevent sign-in and form submission from working. See the <a href="{% url 'accounts:privacy_policy' %}">Privacy Policy</a> for the wider data-handling details.</p>
 {% endblock %}

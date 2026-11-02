@@ -1,10 +1,16 @@
 {% extends 'legal/base_legal.html' %}
 {% block legal_title %}Privacy Policy — WorkDesk{% endblock %}
+{% block meta_description %}Read how WorkDesk handles account, workspace, contact, and optional analytics information, and how to make a privacy request.{% endblock %}
+{% block og_title %}Privacy Policy — WorkDesk{% endblock %}
+{% block twitter_title %}Privacy Policy — WorkDesk{% endblock %}
+{% block og_description %}How WorkDesk handles account and workspace information, optional analytics, and privacy requests.{% endblock %}
+{% block twitter_description %}How WorkDesk handles account and workspace information, optional analytics, and privacy requests.{% endblock %}
+{% block breadcrumb_name %}Privacy Policy{% endblock %}
 {% block legal_heading %}Privacy Policy{% endblock %}
 {% block legal_content %}
 <p class="legal-lead">This notice explains what WorkDesk collects, why it is used, and how to make a privacy request. WorkDesk is currently presented as a portfolio project by Tanmay Paul.</p>
 <h2>Who handles your information</h2>
-<p>The WorkDesk operator is the person responsible for account and workspace data. Send a question, access, correction, erasure, or privacy complaint through the <a href="{% url 'accounts:privacy_request' %}">privacy request form</a>. Requests are stored in WorkDesk for review by an Administrator. Do not include passwords or sensitive personal details in the form.</p>
+<p>The WorkDesk operator is the person responsible for account and workspace data. Send a question, access, correction, erasure, or privacy complaint through the <a href="{% url 'accounts:privacy_request' %}">privacy request form</a>. Requests are stored in WorkDesk for review by an Administrator. General questions can be sent through the <a href="{% url 'accounts:contact' %}">contact form</a>. Do not include passwords or sensitive personal details in either form.</p>
 <h2>Information collected</h2>
 <ul>
     <li><strong>Account:</strong> username, first and last name, email address, password hash, and account role. Job title is optional.</li>
@@ -15,12 +21,13 @@
 </ul>
 <h2>How information is used</h2>
 <p>WorkDesk uses this information to create and secure accounts, show role-based project and task views, provide collaboration features, respond to privacy requests, and troubleshoot or protect the service. Focus Coach suggestions are computed from task text and dates by local application rules; task content is not sent to an external AI service.</p>
-<p>WorkDesk does not currently run advertising or analytics trackers and does not sell account data. Do not enter sensitive personal information into project, task, comment, or upload fields.</p>
+<p>WorkDesk does not run advertising trackers or sell account data. If the operator configures a Google Analytics 4 measurement ID, the public site asks for your choice before loading Google Analytics. Analytics loads only after you opt in and can be declined. Do not enter sensitive personal information into project, task, comment, or upload fields.</p>
 <h2>Service providers and international handling</h2>
-<p>WorkDesk stores application records in the configured PostgreSQL database, which may be hosted by Supabase. The site currently loads Bootstrap assets from jsDelivr and Font Awesome assets from cdnjs. These requests disclose ordinary connection information, such as your IP address and browser headers, to those providers. No embedded third-party video or map frames were found in the current site. The Supabase dashboard link opens only when you choose it.</p>
+<p>WorkDesk stores application records in the configured PostgreSQL database, which may be hosted by Supabase. The site currently loads Bootstrap from jsDelivr, Font Awesome from cdnjs, and a display font from Google Fonts. These requests disclose ordinary connection information, such as your IP address and browser headers, to those providers. No embedded third-party video or map frames were found in the current site. The Supabase dashboard link opens only when you choose it.</p>
 <p>Generated initials avatars are created locally. Uploaded avatars and task attachments are stored by the application’s configured media storage. The operator should confirm the hosting region, backup settings, provider contracts, and any cross-border transfers before public launch.</p>
+<p>Contact messages are emailed to the address configured by the operator and are not stored as message records by the application. For abuse prevention, the app stores a keyed digest of the submitting network address and uses it only for rate limits within a one-hour window. Stale counters are deleted when the contact form is next accessed.</p>
 <h2>Cookies and storage</h2>
-<p>WorkDesk uses only cookies needed for sign-in sessions and CSRF protection. It currently sets no analytics or advertising cookies, so there is no optional tracking category to accept. See the <a href="{% url 'accounts:cookies_policy' %}">Cookies Policy</a>.</p>
+<p>WorkDesk uses essential session and CSRF cookies. When optional GA4 is configured and you accept analytics, Google Analytics may use cookies and browser storage and receives usage and browser information from the visit. Your preference is stored in this browser’s local storage. Use Analytics settings in the footer to change it later. See the <a href="{% url 'accounts:cookies_policy' %}">Cookies Policy</a>.</p>
 <h2>Retention and deletion</h2>
 <p>Account and workspace records are kept while needed to provide the workspace and preserve project history. Deactivation stops an account from signing in but does not erase its records. A deletion request is reviewed against project history and any applicable record-keeping needs. Backups may retain deleted records until their normal replacement cycle; exact provider retention periods must be confirmed by the operator.</p>
 <h2>Your choices and requests</h2>

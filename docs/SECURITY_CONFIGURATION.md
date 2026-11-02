@@ -26,6 +26,30 @@ HTTPS redirection and secure
 session/CSRF cookies are enabled by default outside debug mode. Set
 `DJANGO_CSRF_TRUSTED_ORIGINS` to comma-separated HTTPS origins. HSTS is
 disabled until `DJANGO_HSTS_SECONDS` is explicitly set to a suitable value.
+Set `DJANGO_PUBLIC_BASE_URL` to the canonical HTTPS origin (for example,
+`https://your-verified-domain.example`) so canonical links and the sitemap use
+the intended host. Do not use the example value as a real deployment domain.
+Set `DJANGO_ALLOWED_HOSTS` to the exact hostnames and verify HTTPS termination
+at the hosting proxy before enabling HSTS.
+
+Contact delivery requires `DJANGO_CONTACT_EMAIL`, SMTP host/port/user/password,
+TLS configuration, and a verified sender in `DJANGO_DEFAULT_FROM_EMAIL`.
+Contact messages use Django's mail backend and are not persisted as message
+records. The rate limit uses a keyed digest of `REMOTE_ADDR`, with at most three
+POST attempts per hour; stale rows are removed whenever the contact page is
+accessed. Configure
+the web server to provide the actual client address in `REMOTE_ADDR`; the app
+does not trust arbitrary forwarded-IP headers. The limit is enforced by the
+configured database and works across application workers. Stale rows are
+deleted when the contact page is accessed; schedule periodic cleanup if strict
+physical deletion timing is required during long periods without visits.
+
+`GA4_MEASUREMENT_ID` and `GOOGLE_SITE_VERIFICATION` are optional. GA4 is not
+loaded until a visitor accepts analytics; reject choices are retained in local
+storage. Search Console verification is emitted as a meta tag. Configure these
+values only with identifiers issued for the verified property.
+`SUPABASE_DASHBOARD_URL` optionally enables the administrator's database
+shortcut; leave it unset unless the target dashboard URL is verified.
 
 Production dependencies are listed in `requirements-production.txt`: Gunicorn
 serves the WSGI app, WhiteNoise serves compressed hashed static files, and

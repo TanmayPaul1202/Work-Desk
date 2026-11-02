@@ -1,6 +1,9 @@
 {% extends 'base.html' %}
 {% load static %}
 
+{% block meta_robots %}<meta name="robots" content="noindex, nofollow, noarchive">{% endblock %}
+{% block canonical_tag %}{% endblock %}
+
 {% block body %}
 {% with ns=request.resolver_match.namespace url=request.resolver_match.url_name %}
 <a class="skip-link" href="#app-main">Skip to main content</a>
@@ -24,7 +27,7 @@
             <div class="nav-section">Administration</div>
             <a class="side-link {% if url == 'user_list' or url == 'user_create' or url == 'user_edit' %}active{% endif %}" href="{% url 'accounts:user_list' %}"><i class="fa-solid fa-users-gear"></i> User Management</a>
             <a class="side-link {% if url == 'privacy_requests_admin' %}active{% endif %}" href="{% url 'accounts:privacy_requests_admin' %}"><i class="fa-solid fa-shield-heart"></i> Privacy Requests</a>
-            <a class="side-link" href="https://supabase.com/dashboard/project/nghvlibauxjdqawddlvd/editor?schema=public&amp;table=accounts_user" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-database"></i> Supabase User Table</a>
+            {% if supabase_dashboard_url %}<a class="side-link" href="{{ supabase_dashboard_url }}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-database"></i> Supabase User Table</a>{% endif %}
             <a class="side-link {% if url == 'project_list' or url == 'board' or url == 'project_form' %}active{% endif %}" href="{% url 'tasks:project_list' %}"><i class="fa-solid fa-diagram-project"></i> All Projects</a>
             <a class="side-link {% if url == 'task_list' or url == 'detail' or url == 'task_form' %}active{% endif %}" href="{% url 'tasks:task_list' %}"><i class="fa-solid fa-list-check"></i> All Tasks</a>
 

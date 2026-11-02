@@ -4,19 +4,26 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.conf import settings
 from django.core.paginator import Paginator
+from django.core.mail import EmailMessage
+from django.core.signing import salted_hmac
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
+from django.utils.html import strip_tags
+from datetime import timedelta
+import logging
 from django.views.decorators.http import require_POST
 
 from tasks.models import Task
 
-from .forms import (AdminUserCreateForm, AdminUserEditForm, LoginForm,
+from .forms import (AdminUserCreateForm, AdminUserEditForm, ContactForm, LoginForm,
                     LEGAL_POLICY_VERSION, PolicyAcceptanceForm,
                     PrivacyRequestForm, ProfileForm, SignUpForm)
-from .models import PrivacyRequest, Role, User
+from .models import ContactRateLimit, PrivacyRequest, Role, User
+
+logger = logging.getLogger(__name__)
 
 
 def home(request):
@@ -28,6 +35,49 @@ def home(request):
 
 def about(request):
     return render(request, 'accounts/about.html')
+
+
+def contact(request):
+    form = ContactForm(request.POST or None)
+    cutoff = timezone.now() - timedelta(hours=1)
+    ContactRateLimit.objects.filter(created_at__lt=cutoff).delete()
+    if request.method == 'POST':
+        ip = request.META.get('REMOTE_ADDR', 'unknown')
+        digest = salted_hmac('contact-rate-limit', ip, secret=settings.SECRET_KEY,
+                             algorithm='sha256').hexdigest()
+        if ContactRateLimit.objects.filter(ip_digest=digest, created_at__gte=cutoff).count() >= 3:
+            form.add_error(None, 'Please wait before sending another message.')
+            return render(request, 'accounts/contact.html', {'form': form}, status=429)
+        ContactRateLimit.objects.create(ip_digest=digest)
+        if form.is_valid():
+            if not form.cleaned_data['website']:
+                if not settings.CONTACT_EMAIL:
+                    form.add_error(None, 'Contact email is not configured. Please try again later.')
+                    return render(request, 'accounts/contact.html', {'form': form}, status=503)
+                try:
+                    email = EmailMessage(
+                        subject=f"WorkDesk contact: {form.cleaned_data['subject'][:150]}",
+                        body=(f"From: {form.cleaned_data['name']} <{form.cleaned_data['email']}>\n\n"
+                              f"{strip_tags(form.cleaned_data['message'])}"),
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        to=[settings.CONTACT_EMAIL],
+                        reply_to=[form.cleaned_data['email']],
+                    )
+                    if email.send(fail_silently=False) != 1:
+                        raise RuntimeError('Configured email backend did not accept the message.')
+                except Exception:
+                    logger.exception('Unable to send a WorkDesk contact message')
+                    form.add_error(None, 'We could not send your message right now. Please try again later.')
+                    return render(request, 'accounts/contact.html', {'form': form}, status=503)
+            messages.success(request, 'Your message has been sent. Thank you for contacting WorkDesk.')
+            return redirect('accounts:contact')
+        for bound_field in form:
+            if bound_field.errors:
+                bound_field.field.widget.attrs.update({
+                    'aria-invalid': 'true',
+                    'aria-describedby': f'{bound_field.id_for_label}-error',
+                })
+    return render(request, 'accounts/contact.html', {'form': form})
 
 
 def privacy_policy(request):

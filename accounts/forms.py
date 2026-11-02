@@ -204,3 +204,14 @@ class PolicyAcceptanceForm(forms.Form):
         label='I agree to the Terms of Service and confirm I have read the Privacy Policy.',
         widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
     )
+
+
+class ContactForm(forms.Form):
+    name = forms.CharField(max_length=100, widget=forms.TextInput(attrs={'class': 'form-control', 'autocomplete': 'name'}))
+    email = forms.EmailField(max_length=254, widget=forms.EmailInput(attrs={'class': 'form-control', 'autocomplete': 'email'}))
+    subject = forms.CharField(max_length=150, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    message = forms.CharField(min_length=10, max_length=5000, widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 6}))
+    website = forms.CharField(required=False, widget=forms.HiddenInput())
+
+    def clean_website(self):
+        return self.cleaned_data.get('website', '').strip()

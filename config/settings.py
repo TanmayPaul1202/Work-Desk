@@ -3,7 +3,9 @@ Django settings for the WorkDesk project.
 """
 
 import os
+import re
 from pathlib import Path
+from urllib.parse import urlparse
 
 import dj_database_url
 from dotenv import load_dotenv
@@ -53,6 +55,7 @@ MIDDLEWARE = [
     'accounts.middleware.LegalAcceptanceMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'accounts.middleware.PermissionsPolicyMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -68,6 +71,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'accounts.context_processors.theme_context',
+                'accounts.context_processors.seo_context',
             ],
         },
     },
@@ -85,14 +89,6 @@ DATABASES = {
     }
 }
 DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
-SUPABASE_PROJECT_URL = (
-    os.environ.get('SUPABASE_URL', '').strip()
-    or os.environ.get('NEXT_PUBLIC_SUPABASE_URL', '').strip()
-)
-if SUPABASE_PROJECT_URL and not DATABASE_URL:
-    raise ImproperlyConfigured(
-        'DATABASE_URL is required when a Supabase project URL is configured.'
-    )
 if DATABASE_URL:
     DATABASES['default'] = dj_database_url.parse(
         DATABASE_URL,
@@ -151,6 +147,7 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
     SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '0'))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('DJANGO_HSTS_INCLUDE_SUBDOMAINS', 'false').lower() in {'1', 'true', 'yes', 'on'}
     SECURE_HSTS_PRELOAD = os.environ.get('DJANGO_HSTS_PRELOAD', 'false').lower() in {'1', 'true', 'yes', 'on'}
@@ -160,9 +157,9 @@ if not DEBUG:
     if os.environ.get('DJANGO_BEHIND_TLS_PROXY', 'false').lower() in {'1', 'true', 'yes', 'on'}:
         SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
-EMAIL_BACKEND = os.environ.get(
-    'DJANGO_EMAIL_BACKEND',
-    'django.core.mail.backends.console.EmailBackend' if DEBUG else 'django.core.mail.backends.smtp.EmailBackend',
+EMAIL_BACKEND = os.environ.get('DJANGO_EMAIL_BACKEND', '').strip() or (
+    'django.core.mail.backends.console.EmailBackend'
+    if DEBUG else 'django.core.mail.backends.smtp.EmailBackend'
 )
 EMAIL_HOST = os.environ.get('DJANGO_EMAIL_HOST', '')
 EMAIL_PORT = int(os.environ.get('DJANGO_EMAIL_PORT', '587'))
@@ -170,6 +167,25 @@ EMAIL_HOST_USER = os.environ.get('DJANGO_EMAIL_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('DJANGO_EMAIL_PASSWORD', '')
 EMAIL_USE_TLS = os.environ.get('DJANGO_EMAIL_USE_TLS', 'true').lower() in {'1', 'true', 'yes', 'on'}
 DEFAULT_FROM_EMAIL = os.environ.get('DJANGO_DEFAULT_FROM_EMAIL', 'WorkDesk <noreply@localhost>')
+CONTACT_EMAIL = os.environ.get('DJANGO_CONTACT_EMAIL', '').strip()
+PUBLIC_BASE_URL = os.environ.get('DJANGO_PUBLIC_BASE_URL', '').strip().rstrip('/')
+GA4_MEASUREMENT_ID = os.environ.get('GA4_MEASUREMENT_ID', '').strip()
+GOOGLE_SITE_VERIFICATION = os.environ.get('GOOGLE_SITE_VERIFICATION', '').strip()
+SUPABASE_DASHBOARD_URL = os.environ.get('SUPABASE_DASHBOARD_URL', '').strip()
+if PUBLIC_BASE_URL:
+    _public_url = urlparse(PUBLIC_BASE_URL)
+    if (_public_url.scheme not in {'https', 'http'} or not _public_url.netloc
+            or _public_url.username or _public_url.password or _public_url.path
+            or _public_url.query or _public_url.fragment):
+        raise ImproperlyConfigured('DJANGO_PUBLIC_BASE_URL must be an origin without a path, query, or fragment.')
+    if not DEBUG and _public_url.scheme != 'https':
+        raise ImproperlyConfigured('DJANGO_PUBLIC_BASE_URL must use HTTPS when DEBUG is disabled.')
+if GA4_MEASUREMENT_ID and not re.fullmatch(r'G-[A-Z0-9]+', GA4_MEASUREMENT_ID):
+    raise ImproperlyConfigured('GA4_MEASUREMENT_ID must be a valid G- measurement identifier.')
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
+X_FRAME_OPTIONS = 'DENY'
+SECURE_CONTENT_TYPE_NOSNIFF = True
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

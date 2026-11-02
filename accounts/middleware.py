@@ -35,3 +35,15 @@ class LegalAcceptanceMiddleware:
         ):
             return redirect('accounts:accept_policies')
         return self.get_response(request)
+
+
+class PermissionsPolicyMiddleware:
+    """Disable browser capabilities this application does not use."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        response['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
+        return response

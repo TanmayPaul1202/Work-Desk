@@ -5,14 +5,21 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Role, User
+from accounts.forms import LEGAL_POLICY_VERSION
 from tasks.models import Project, Task
 from .engine import generate_standup, recommend_actions
 
 
+def create_user(*args, **kwargs):
+    kwargs.setdefault('legal_acceptance_at', timezone.now())
+    kwargs.setdefault('legal_acceptance_version', LEGAL_POLICY_VERSION)
+    return User.objects.create_user(*args, **kwargs)
+
+
 class AssistantPrivacyTests(TestCase):
     def test_member_workload_contains_only_their_own_account(self):
-        manager = User.objects.create_user('manager', password='safe-password', role=Role.MANAGER)
-        member = User.objects.create_user('member', password='safe-password', role=Role.MEMBER)
+        manager = create_user('manager', password='safe-password', role=Role.MANAGER)
+        member = create_user('member', password='safe-password', role=Role.MEMBER)
         project = Project.objects.create(name='Project', key='PRJ', owner=manager)
         project.members.add(member)
         Task.objects.create(title='My task', project=project, assignee=member)
@@ -29,14 +36,14 @@ class AssistantPrivacyTests(TestCase):
         self.assertEqual(response.status_code, 302)
 
     def test_assistant_analysis_is_post_only(self):
-        member = User.objects.create_user('member', password='safe-password', role=Role.MEMBER)
+        member = create_user('member', password='safe-password', role=Role.MEMBER)
         self.client.force_login(member)
         response = self.client.get(reverse('ai_assistant:analyze'))
         self.assertEqual(response.status_code, 405)
 
     def test_focus_recommendations_prioritize_overdue_tasks(self):
-        manager = User.objects.create_user('manager', password='safe-password', role=Role.MANAGER)
-        member = User.objects.create_user('member', password='safe-password', role=Role.MEMBER)
+        manager = create_user('manager', password='safe-password', role=Role.MANAGER)
+        member = create_user('member', password='safe-password', role=Role.MEMBER)
         project = Project.objects.create(name='Project', key='PRJ', owner=manager)
         overdue = Task.objects.create(title='Overdue', project=project, assignee=member,
                                       due_date=timezone.localdate() - timedelta(days=1))
@@ -49,8 +56,8 @@ class AssistantPrivacyTests(TestCase):
         self.assertIn('Past due', actions[0]['detail'])
 
     def test_standup_reports_only_recently_completed_work(self):
-        manager = User.objects.create_user('manager', password='safe-password', role=Role.MANAGER)
-        member = User.objects.create_user('member', password='safe-password', role=Role.MEMBER)
+        manager = create_user('manager', password='safe-password', role=Role.MANAGER)
+        member = create_user('member', password='safe-password', role=Role.MEMBER)
         project = Project.objects.create(name='Project', key='PRJ', owner=manager)
         old_done = Task.objects.create(title='Old completion', project=project, assignee=member,
                                        status=Task.Status.DONE,

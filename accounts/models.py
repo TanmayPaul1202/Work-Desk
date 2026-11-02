@@ -116,6 +116,15 @@ class User(AbstractUser):
         return f'{self.display_name} ({self.get_role_display()})'
 
 
+class ContactRateLimit(models.Model):
+    """Short lived, privacy-minimized contact form abuse counter."""
+    ip_digest = models.CharField(max_length=64, db_index=True)
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['ip_digest', 'created_at'])]
+
+
 class PrivacyRequest(models.Model):
     class Kind(models.TextChoices):
         ACCESS = 'ACCESS', 'Access my data'

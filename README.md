@@ -2,7 +2,7 @@
 
 ### A clearer way to move team projects forward.
 
-WorkDesk is a Django-based workspace for planning projects, coordinating tasks, collaborating with teammates, and tracking progress. It brings together role-based dashboards, Kanban boards, project analytics, and a private, rule-based productivity assistant in one responsive application.
+WorkDesk is a workspace for planning projects, coordinating tasks, collaborating with teammates, and tracking progress. It brings together role-based dashboards, Kanban boards, project analytics, and a private, rule-based productivity assistant in one responsive application.
 
 ## Features
 
@@ -182,9 +182,9 @@ File validation is not a substitute for malware scanning. Review authorization r
 
 ## Privacy, Terms, and Cookies
 
-Public policy pages are available from the footer: Privacy Policy, Terms of Service, Cookies Policy, Refund Policy, and the privacy request/complaint form. The request form and durable policy acceptance require the `accounts.0003_user_legal_acceptance_at_and_more` migration. After applying it, existing accounts must accept the current terms on their next sign-in. Back up the target database and confirm its connection before applying migrations with `python manage.py migrate`.
+Public policy pages, a contact form, and the privacy request/complaint form are available from the footer. Policy acceptance and privacy requests require migration `accounts.0003_user_legal_acceptance_at_and_more`; contact rate limiting requires `accounts.0004_contactratelimit`. Apply both before launch. Existing accounts must accept the current terms on their next sign-in. Back up the target database and confirm its connection before applying migrations with `python manage.py migrate`.
 
-The app currently uses essential Django session and CSRF cookies and has no analytics or advertising trackers. Bootstrap and Font Awesome are loaded from third-party CDNs; see the Privacy and Cookies policies and [`docs/PRIVACY_AND_RELEASE_REVIEW.md`](docs/PRIVACY_AND_RELEASE_REVIEW.md) for the inventory and remaining launch checks. These draft policies do not certify legal compliance; confirm the operating entity, contact details, provider terms, retention periods, and applicable law before public or paid use.
+The app uses essential Django session and CSRF cookies. Optional GA4 is configurable and remains unloaded unless a visitor opts in. Configure `DJANGO_PUBLIC_BASE_URL`, `DJANGO_CONTACT_EMAIL`, SMTP settings, and verified Google identifiers using the environment variables documented in `.env.example` and [`docs/SECURITY_CONFIGURATION.md`](docs/SECURITY_CONFIGURATION.md). Bootstrap, Font Awesome, and the display font load from third-party providers; see the Privacy and Cookies policies and [`docs/PRIVACY_AND_RELEASE_REVIEW.md`](docs/PRIVACY_AND_RELEASE_REVIEW.md) for remaining launch checks. These draft policies do not certify legal compliance; confirm the operating entity, contact details, provider terms, retention periods, and applicable law before public or paid use.
 
 ## Tests and Code Checks
 

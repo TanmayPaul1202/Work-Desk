@@ -10,9 +10,10 @@ This is an implementation inventory, not a legal opinion or a certification of c
 - Account creation requires a separate checkbox accepting the Terms and acknowledging the Privacy Policy. The accepted policy version and timestamp are saved with the account.
 - A public privacy request and complaint form collects a name, reply email, request type, and request details. An Administrator-only page can review and mark requests open, in review, or resolved.
 - Profile phone, biography, accent colour, job title, avatar, and uploaded task files are optional. Public signup requires only username, name, email, and password for a named team workspace account.
-- The app uses Django session and CSRF cookies. No advertising or analytics scripts, pixels, or cookies were found; no optional cookie banner is currently needed.
-- Google Fonts and DiceBear avatar calls were removed. Generated avatars now use local SVG data. No third-party iframe embeds or stock photographs were found.
-- Bootstrap is loaded from jsDelivr and Font Awesome from cdnjs. Those requests can disclose ordinary connection data to the CDN providers; the Privacy and Cookies pages disclose this. Self-host these libraries or add verified integrity controls before relying on the service for sensitive work.
+- The app uses Django session and CSRF cookies. Optional GA4 can be enabled with `GA4_MEASUREMENT_ID`; it is not loaded unless a visitor opts in. The preference is stored in local storage. Search Console verification is configurable with `GOOGLE_SITE_VERIFICATION`.
+- The public contact form sends email through Django's configured backend, uses a honeypot and database-backed limit of three POST attempts per hour, and retains only an HMAC digest of the requester address for rate limiting. Expired counters are removed on contact page visits; schedule a cleanup job if strict deletion timing is required.
+- Generated avatars use local SVG data. A display font loads from Google Fonts, Bootstrap from jsDelivr, and Font Awesome from cdnjs; these requests can disclose ordinary connection data to the providers. No third-party iframe embeds or stock photographs were found.
+- Self-host external assets or add verified integrity controls before relying on the service for sensitive work.
 - Focus Coach calculations run in local application code and do not call an AI API.
 - Image uploads are user-provided; uploaders are responsible for having rights to share them. The favicon and UI artwork are repository assets.
 - Forms now use explicit labels, keyboard-visible focus indicators, skip links, and text alternatives for informative images. Avatar images next to visible names are decorative and use empty alt text.
@@ -24,10 +25,11 @@ This is an implementation inventory, not a legal opinion or a certification of c
 3. Review outstanding privacy requests regularly, verify identity before disclosing or erasing records, and define a response target and escalation route.
 4. Decide whether children may use the service. The app has no age verification or parental-consent workflow; do not knowingly onboard children without appropriate controls.
 5. Define data retention and backup deletion periods. Account deactivation does not erase associated project history. Existing accounts are asked to accept the current policy after the migration, and cannot continue into the workspace until they do.
-6. The privacy/account schema migration `accounts.0003_user_legal_acceptance_at_and_more` must be applied before signup consent recording and privacy-request submission work. Back up the database and confirm the target before running `python manage.py migrate` against Supabase.
+6. Apply account migrations `accounts.0003_user_legal_acceptance_at_and_more` and `accounts.0004_contactratelimit` before relying on policy acceptance, privacy requests, or contact rate limiting. Back up the database and confirm the target before applying migrations against production.
 7. Keep `DEBUG=False`, a non-default secret, HTTPS, secure cookies, restricted database credentials, and protected persistent media in production. Development defaults are not production safeguards.
 8. No payments exist today. Publish concrete prices, cancellation rules, refund timelines, and support details before introducing checkout.
-9. Recheck every claim, data flow, external asset, and policy whenever analytics, email, payments, embeddings, or new storage providers are added.
+9. Configure `DJANGO_CONTACT_EMAIL` and production SMTP credentials, then send and verify a live delivery before launch.
+10. Recheck every claim, data flow, external asset, and policy whenever analytics, email, payments, embeddings, or new storage providers are added.
 
 ## DPDP Act timing note
 

@@ -1,3 +1,4 @@
+from django.conf import settings
 from .models import DEFAULT_THEME
 
 
@@ -9,3 +10,14 @@ def theme_context(request):
     else:
         theme = DEFAULT_THEME
     return {'theme': theme}
+
+
+def seo_context(request):
+    base_url = settings.PUBLIC_BASE_URL or request.build_absolute_uri('/').rstrip('/')
+    return {
+        'public_base_url': base_url,
+        'canonical_url': f"{base_url}{request.path}",
+        'google_site_verification': settings.GOOGLE_SITE_VERIFICATION,
+        'ga4_measurement_id': settings.GA4_MEASUREMENT_ID,
+        'supabase_dashboard_url': getattr(settings, 'SUPABASE_DASHBOARD_URL', ''),
+    }

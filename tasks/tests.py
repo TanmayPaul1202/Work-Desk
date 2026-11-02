@@ -3,19 +3,27 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import Role, User
+from accounts.forms import LEGAL_POLICY_VERSION
+from django.utils import timezone
 
 from .forms import AttachmentForm, ProjectForm
 from .models import Activity, Attachment, Project, Task
 import tempfile
 
 
+def create_user(*args, **kwargs):
+    kwargs.setdefault('legal_acceptance_at', timezone.now())
+    kwargs.setdefault('legal_acceptance_version', LEGAL_POLICY_VERSION)
+    return User.objects.create_user(*args, **kwargs)
+
+
 class TaskAuthorizationTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.admin = User.objects.create_user('admin', password='safe-password', role=Role.ADMIN)
-        cls.manager = User.objects.create_user('manager', password='safe-password', role=Role.MANAGER)
-        cls.member = User.objects.create_user('member', password='safe-password', role=Role.MEMBER)
-        cls.outsider = User.objects.create_user('outsider', password='safe-password', role=Role.MEMBER)
+        cls.admin = create_user('admin', password='safe-password', role=Role.ADMIN)
+        cls.manager = create_user('manager', password='safe-password', role=Role.MANAGER)
+        cls.member = create_user('member', password='safe-password', role=Role.MEMBER)
+        cls.outsider = create_user('outsider', password='safe-password', role=Role.MEMBER)
         cls.project = Project.objects.create(name='Project', key='PRJ', owner=cls.manager)
         cls.project.members.add(cls.manager, cls.member)
         cls.task = Task.objects.create(title='Assigned task', project=cls.project,
@@ -211,9 +219,9 @@ class AttachmentSecurityTests(TestCase):
         self._media_dir = tempfile.TemporaryDirectory()
         self._media_override = override_settings(MEDIA_ROOT=self._media_dir.name)
         self._media_override.enable()
-        self.manager = User.objects.create_user('manager', password='safe-password', role=Role.MANAGER)
-        self.member = User.objects.create_user('member', password='safe-password', role=Role.MEMBER)
-        self.outsider = User.objects.create_user('outsider', password='safe-password', role=Role.MEMBER)
+        self.manager = create_user('manager', password='safe-password', role=Role.MANAGER)
+        self.member = create_user('member', password='safe-password', role=Role.MEMBER)
+        self.outsider = create_user('outsider', password='safe-password', role=Role.MEMBER)
         self.project = Project.objects.create(name='Uploads', key='UP', owner=self.manager)
         self.project.members.add(self.member)
         self.task = Task.objects.create(title='Upload work', project=self.project,
