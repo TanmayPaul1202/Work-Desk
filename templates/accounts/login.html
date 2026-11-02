@@ -4,79 +4,120 @@
 {% block title %}Log In — WorkDesk{% endblock %}
 
 {% block body %}
-<div class="container-fluid">
-    <div class="row min-vh-100">
-        <!-- Brand panel -->
-        <div class="col-lg-5 d-none d-lg-flex flex-column justify-content-between text-white p-5 bg-gradient-primary position-relative">
-            <a href="{% url 'accounts:home' %}" class="d-flex align-items-center gap-2 text-white">
-                <span class="brand-logo" style="background:rgba(255,255,255,.2)"><i class="fa-solid fa-list-check"></i></span>
+<a class="skip-link" href="#login-title">Skip to sign-in form</a>
+<main class="signup-page login-page" id="main-content">
+    <section class="signup-brand-panel login-brand-panel" aria-label="About WorkDesk">
+        <a href="{% url 'accounts:home' %}" class="signup-brand">
+            <span class="brand-logo"><i class="fa-solid fa-list-check"></i></span>
+            <span class="brand-name">WorkDesk</span>
+        </a>
+
+        <div class="signup-brand-content login-brand-content">
+            <span class="signup-eyebrow"><i class="fa-solid fa-arrow-right-to-bracket me-2"></i>Good to have you back</span>
+            <h1>Pick up where<br>your team left off.</h1>
+            <p class="signup-brand-copy">Your projects, tasks, and team updates are ready when you are. Sign in and keep the momentum going.</p>
+
+            <div class="signup-board login-board" aria-label="WorkDesk project board preview">
+                <div class="signup-board-top">
+                    <div><span class="signup-project-icon"><i class="fa-solid fa-layer-group"></i></span><span><strong>Team workspace</strong><small>Your work at a glance</small></span></div>
+                    <span class="login-live-indicator"><i></i> ACTIVE</span>
+                </div>
+                <div class="login-progress-label"><span>Weekly progress</span><strong>On track</strong></div>
+                <div class="login-progress-track"><span></span></div>
+                <div class="login-work-summary">
+                    <div><strong>Projects</strong><span><i class="fa-solid fa-diagram-project"></i> All in one place</span></div>
+                    <div><strong>Tasks</strong><span><i class="fa-solid fa-list-check"></i> Ready for your next step</span></div>
+                </div>
+            </div>
+
+            <ul class="signup-benefits login-benefits">
+                <li><span><i class="fa-solid fa-chart-line"></i></span><div><strong>See progress clearly</strong><small>Dashboards that keep work moving.</small></div></li>
+                <li><span><i class="fa-solid fa-wand-magic-sparkles"></i></span><div><strong>Focus on what matters</strong><small>Your tasks and priorities, together.</small></div></li>
+            </ul>
+        </div>
+
+        <small class="signup-copyright">&copy; {% now "Y" %} WorkDesk · By Tanmay Paul</small>
+    </section>
+
+    <section class="signup-form-panel login-form-panel" aria-labelledby="login-title">
+        <div class="signup-mobile-brand">
+            <a href="{% url 'accounts:home' %}" class="signup-brand">
+                <span class="brand-logo"><i class="fa-solid fa-list-check"></i></span>
                 <span class="brand-name">WorkDesk</span>
             </a>
-            <div>
-                <h2 class="fw-head display-6 mb-3">Welcome back 👋</h2>
-                <p class="opacity-75 mb-4">Log in to manage your projects, move tasks across boards and check your live analytics.</p>
-                <div class="d-grid gap-3" style="max-width: 360px;">
-                    <div class="d-flex align-items-center gap-3"><span class="feature-ico mb-0" style="width:44px;height:44px;background:rgba(255,255,255,.18)"><i class="fa-solid fa-diagram-project"></i></span><span>Drag-and-drop Kanban boards</span></div>
-                    <div class="d-flex align-items-center gap-3"><span class="feature-ico mb-0" style="width:44px;height:44px;background:rgba(255,255,255,.18)"><i class="fa-solid fa-chart-pie"></i></span><span>Real-time dashboards</span></div>
-                    <div class="d-flex align-items-center gap-3"><span class="feature-ico mb-0" style="width:44px;height:44px;background:rgba(255,255,255,.18)"><i class="fa-solid fa-compass"></i></span><span>Private Focus Coach</span></div>
-                </div>
-            </div>
-            <small class="opacity-50">&copy; {% now "Y" %} WorkDesk. By Tanmay Paul.</small>
         </div>
 
-        <!-- Form -->
-        <div class="col-lg-7 d-flex align-items-center justify-content-center p-4">
-            <div style="width:100%; max-width: 440px;">
-                <div class="d-lg-none mb-4 text-center">
-                    <a href="{% url 'accounts:home' %}" class="d-inline-flex align-items-center gap-2">
-                        <span class="brand-logo"><i class="fa-solid fa-list-check"></i></span>
-                        <span class="brand-name text-gradient">WorkDesk</span>
-                    </a>
+        <div class="signup-form-wrap login-form-wrap">
+            <div class="signup-form-heading">
+                <span class="signup-form-kicker">WELCOME BACK</span>
+                <h2 id="login-title">Log in to WorkDesk</h2>
+                <p>Enter your details to open your workspace.</p>
+            </div>
+
+            {% if form.errors %}
+            <div class="alert alert-danger login-error" role="alert"><i class="fa-solid fa-circle-exclamation me-2"></i>We couldn’t sign you in with those details. Check your username and password, then try again.</div>
+            {% endif %}
+
+            <form method="post" class="signup-form login-form">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label" for="{{ form.role.id_for_label }}">Sign in as</label>
+                    {{ form.role }}
+                    {% for error in form.role.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
                 </div>
-                <h3 class="fw-head mb-1">Log in to your account</h3>
-                <p class="text-muted mb-4">Enter your credentials to continue.</p>
-
-                {% if form.errors %}
-                <div class="alert alert-danger d-flex align-items-center gap-2"><i class="fa-solid fa-triangle-exclamation"></i><div>Invalid username or password. Please try again.</div></div>
-                {% endif %}
-
-                <form method="post" novalidate>
-                    {% csrf_token %}
-                    <div class="mb-3">
-                        <label class="form-label"><i class="fa-solid fa-user me-1"></i> Username</label>
-                        {{ form.username }}
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label"><i class="fa-solid fa-lock me-1"></i> Password</label>
+                <div class="mb-3">
+                    <label class="form-label" for="{{ form.username.id_for_label }}">Username or email</label>
+                    {{ form.username }}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="{{ form.password.id_for_label }}">Password</label>
+                    <div class="signup-password-field">
                         {{ form.password }}
-                    </div>
-                    <button class="btn btn-brand btn-lg w-100 mb-3" type="submit"><i class="fa-solid fa-right-to-bracket me-2"></i>Log In</button>
-                </form>
-
-                {% if demo_accounts_available %}
-                <div class="card p-3 bg-light border-0 mb-3">
-                    <div class="small fw-semibold text-muted mb-2"><i class="fa-solid fa-flask me-1"></i> Try a demo account (click to fill)</div>
-                    <div class="d-grid gap-2">
-                        <button class="btn btn-sm btn-ghost text-start demo-fill" data-u="admin" data-p="demo12345"><i class="fa-solid fa-user-shield text-danger me-2"></i><strong>admin</strong> · Administrator <span class="text-muted">· demo12345</span></button>
-                        <button class="btn btn-sm btn-ghost text-start demo-fill" data-u="manager" data-p="demo12345"><i class="fa-solid fa-user-tie text-primary me-2"></i><strong>manager</strong> · Project Manager <span class="text-muted">· demo12345</span></button>
-                        <button class="btn btn-sm btn-ghost text-start demo-fill" data-u="member" data-p="demo12345"><i class="fa-solid fa-user-astronaut text-success me-2"></i><strong>member</strong> · Team Member <span class="text-muted">· demo12345</span></button>
+                        <button class="signup-password-toggle" type="button" data-password-toggle="{{ form.password.id_for_label }}" aria-label="Show password" aria-pressed="false">
+                            <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                        </button>
                     </div>
                 </div>
-                {% endif %}
+                <button class="btn btn-brand btn-lg w-100 signup-submit" type="submit"><i class="fa-solid fa-arrow-right-to-bracket me-2"></i>Log in to WorkDesk</button>
+            </form>
 
-                <p class="text-center text-muted mb-0">New here? <a href="{% url 'accounts:signup' %}" class="fw-semibold text-primary-c">Create an account</a></p>
-            </div>
+            {% if demo_accounts_available %}
+            <details class="login-demo">
+                <summary><span><i class="fa-solid fa-flask me-2"></i>Try a demo account</span><i class="fa-solid fa-chevron-down login-demo-chevron"></i></summary>
+                <div class="login-demo-options">
+                    <button class="login-demo-option demo-fill" data-u="admin" data-p="demo12345" type="button"><span class="login-demo-icon admin"><i class="fa-solid fa-user-shield"></i></span><span><strong>Administrator</strong><small>admin · demo12345</small></span><i class="fa-solid fa-arrow-up-right-from-square login-demo-arrow"></i></button>
+                    <button class="login-demo-option demo-fill" data-u="manager" data-p="demo12345" type="button"><span class="login-demo-icon manager"><i class="fa-solid fa-user-tie"></i></span><span><strong>Project manager</strong><small>manager · demo12345</small></span><i class="fa-solid fa-arrow-up-right-from-square login-demo-arrow"></i></button>
+                    <button class="login-demo-option demo-fill" data-u="member" data-p="demo12345" type="button"><span class="login-demo-icon member"><i class="fa-solid fa-user-astronaut"></i></span><span><strong>Team member</strong><small>member · demo12345</small></span><i class="fa-solid fa-arrow-up-right-from-square login-demo-arrow"></i></button>
+                </div>
+            </details>
+            {% endif %}
+
+            <p class="signup-login-prompt login-signup-prompt">New to WorkDesk? <a href="{% url 'accounts:signup' %}">Create an account <i class="fa-solid fa-arrow-right ms-1"></i></a></p>
+            <p class="signup-security-note"><i class="fa-solid fa-lock me-1"></i>Passwords are stored as hashes and never shown in plain text.</p>
         </div>
-    </div>
-</div>
+    </section>
+</main>
 {% endblock %}
 
 {% block extra_js %}
 <script>
-    document.querySelectorAll(".demo-fill").forEach(function (b) {
-        b.addEventListener("click", function () {
-            document.querySelector("#id_username").value = b.dataset.u;
-            document.querySelector("#id_password").value = b.dataset.p;
+    document.querySelectorAll('[data-password-toggle]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var input = document.getElementById(button.dataset.passwordToggle);
+            var showing = input.type === 'password';
+            input.type = showing ? 'text' : 'password';
+            button.setAttribute('aria-label', showing ? 'Hide password' : 'Show password');
+            button.setAttribute('aria-pressed', String(showing));
+            button.innerHTML = showing
+                ? '<i class="fa-regular fa-eye-slash" aria-hidden="true"></i>'
+                : '<i class="fa-regular fa-eye" aria-hidden="true"></i>';
+        });
+    });
+    document.querySelectorAll('.demo-fill').forEach(function (button) {
+        button.addEventListener('click', function () {
+            document.getElementById('id_username').value = button.dataset.u;
+            document.getElementById('id_password').value = button.dataset.p;
+            document.getElementById('id_password').focus();
         });
     });
 </script>

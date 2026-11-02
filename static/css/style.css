@@ -9,11 +9,11 @@
     --c-primary-dark: #3730a3;
     --c-accent: #7c3aed;
     --c-soft: #eef2ff;
-    --c-gradient: linear-gradient(135deg, #4f46e5 0%, #7c3aed 60%, #0ea5e9 100%);
+    --c-gradient: linear-gradient(135deg, #4f46e5 0%, #6d28d9 60%, #0369a1 100%);
 
     --ink: #0f172a;
     --ink-soft: #475569;
-    --muted: #94a3b8;
+    --muted: #64748b;
     --line: #e9edf5;
     --bg: #f4f7fe;
     --card: #ffffff;
@@ -24,8 +24,8 @@
     --shadow: 0 12px 30px -12px rgba(15, 23, 42, .18);
     --shadow-lg: 0 30px 60px -20px rgba(15, 23, 42, .28);
 
-    --font-head: 'Poppins', system-ui, sans-serif;
-    --font-body: 'Inter', system-ui, sans-serif;
+    --font-head: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-body: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 * { box-sizing: border-box; }

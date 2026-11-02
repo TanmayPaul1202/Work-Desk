@@ -1,0 +1,23 @@
+{% extends 'legal/base_legal.html' %}
+{% block legal_title %}Privacy Request or Complaint — WorkDesk{% endblock %}
+{% block legal_heading %}Privacy request or complaint{% endblock %}
+{% block legal_content %}
+<p class="legal-lead">Use this form to ask about your data, request access or correction, request deletion, or raise a privacy complaint. The request is stored in WorkDesk and is visible to its Administrators for review.</p>
+<p>Provide only the details needed to identify and handle your request. Do not include passwords, government ID numbers, health information, or other sensitive data. We may ask you to verify account ownership before acting on a request.</p>
+<p>Submitting this form does not waive any right to contact a competent external authority under applicable law.</p>
+<form method="post" class="legal-request-form" novalidate>
+    {% csrf_token %}
+    {% for field in form %}
+    <div class="mb-3">
+        {% if field.field.widget.input_type == 'checkbox' %}
+            <div class="form-check">{{ field }}<label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+        {% else %}
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+        {% endif %}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+        {% for error in field.errors %}<div class="text-danger small" role="alert">{{ error }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-brand">Submit privacy request</button>
+</form>
+{% endblock %}

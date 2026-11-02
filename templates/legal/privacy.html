@@ -1,0 +1,35 @@
+{% extends 'legal/base_legal.html' %}
+{% block legal_title %}Privacy Policy — WorkDesk{% endblock %}
+{% block legal_heading %}Privacy Policy{% endblock %}
+{% block legal_content %}
+<p class="legal-lead">This notice explains what WorkDesk collects, why it is used, and how to make a privacy request. WorkDesk is currently presented as a portfolio project by Tanmay Paul.</p>
+<h2>Who handles your information</h2>
+<p>The WorkDesk operator is the person responsible for account and workspace data. Send a question, access, correction, erasure, or privacy complaint through the <a href="{% url 'accounts:privacy_request' %}">privacy request form</a>. Requests are stored in WorkDesk for review by an Administrator. Do not include passwords or sensitive personal details in the form.</p>
+<h2>Information collected</h2>
+<ul>
+    <li><strong>Account:</strong> username, first and last name, email address, password hash, and account role. Job title is optional.</li>
+    <li><strong>Optional profile:</strong> phone, biography, accent colour, and an avatar image if you choose to add them.</li>
+    <li><strong>Workspace content:</strong> project details, task descriptions, assignments, due dates, comments, activity, and files or notes users submit.</li>
+    <li><strong>Essential technical data:</strong> session and CSRF security cookies, plus request data that may be recorded by the hosting or database providers for operation and security.</li>
+    <li><strong>Policy acknowledgement:</strong> the time and version of the Terms and Privacy notice accepted at sign-up or first sign-in.</li>
+</ul>
+<h2>How information is used</h2>
+<p>WorkDesk uses this information to create and secure accounts, show role-based project and task views, provide collaboration features, respond to privacy requests, and troubleshoot or protect the service. Focus Coach suggestions are computed from task text and dates by local application rules; task content is not sent to an external AI service.</p>
+<p>WorkDesk does not currently run advertising or analytics trackers and does not sell account data. Do not enter sensitive personal information into project, task, comment, or upload fields.</p>
+<h2>Service providers and international handling</h2>
+<p>WorkDesk stores application records in the configured PostgreSQL database, which may be hosted by Supabase. The site currently loads Bootstrap assets from jsDelivr and Font Awesome assets from cdnjs. These requests disclose ordinary connection information, such as your IP address and browser headers, to those providers. No embedded third-party video or map frames were found in the current site. The Supabase dashboard link opens only when you choose it.</p>
+<p>Generated initials avatars are created locally. Uploaded avatars and task attachments are stored by the application’s configured media storage. The operator should confirm the hosting region, backup settings, provider contracts, and any cross-border transfers before public launch.</p>
+<h2>Cookies and storage</h2>
+<p>WorkDesk uses only cookies needed for sign-in sessions and CSRF protection. It currently sets no analytics or advertising cookies, so there is no optional tracking category to accept. See the <a href="{% url 'accounts:cookies_policy' %}">Cookies Policy</a>.</p>
+<h2>Retention and deletion</h2>
+<p>Account and workspace records are kept while needed to provide the workspace and preserve project history. Deactivation stops an account from signing in but does not erase its records. A deletion request is reviewed against project history and any applicable record-keeping needs. Backups may retain deleted records until their normal replacement cycle; exact provider retention periods must be confirmed by the operator.</p>
+<h2>Your choices and requests</h2>
+<p>You can update profile information in WorkDesk and may ask for access, correction, erasure, or a privacy complaint to be reviewed through the <a href="{% url 'accounts:privacy_request' %}">privacy request form</a>. WorkDesk may need to verify identity before disclosing or changing account data. Workspace administrators may see project content required to collaborate. You may also contact your workspace Administrator.</p>
+<p>This internal process does not waive any right to approach a competent external authority under applicable law. The operator must publish the applicable escalation route when the relevant complaint procedure is in force.</p>
+<h2>Children</h2>
+<p>WorkDesk is a workplace project tool and is not designed for children. The application does not currently perform age verification or parental-consent checks. The operator should not invite or knowingly accept child accounts unless appropriate safeguards are implemented.</p>
+<h2>India’s DPDP Act</h2>
+<p>The Digital Personal Data Protection Act, 2023 and its Rules have a phased commencement. This notice describes the current application practices; it is not a claim of certification or a guarantee of legal compliance. The operator should review the applicable provisions and update this notice and processes as they take effect. Official information is available from <a href="https://www.meity.gov.in/digital-personal-data-protection-act" target="_blank" rel="noopener noreferrer">MeitY</a>.</p>
+<h2>Changes and contact</h2>
+<p>This notice may be updated when WorkDesk’s features or providers change. The current version is dated 2 November 2026. For a privacy question or complaint, use the <a href="{% url 'accounts:privacy_request' %}">privacy request form</a>.</p>
+{% endblock %}

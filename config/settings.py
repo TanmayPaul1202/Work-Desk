@@ -30,7 +30,6 @@ if not SECRET_KEY:
 
 # Application definition
 INSTALLED_APPS = [
-    'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
@@ -51,6 +50,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'accounts.middleware.LegalAcceptanceMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -85,6 +85,14 @@ DATABASES = {
     }
 }
 DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+SUPABASE_PROJECT_URL = (
+    os.environ.get('SUPABASE_URL', '').strip()
+    or os.environ.get('NEXT_PUBLIC_SUPABASE_URL', '').strip()
+)
+if SUPABASE_PROJECT_URL and not DATABASE_URL:
+    raise ImproperlyConfigured(
+        'DATABASE_URL is required when a Supabase project URL is configured.'
+    )
 if DATABASE_URL:
     DATABASES['default'] = dj_database_url.parse(
         DATABASE_URL,

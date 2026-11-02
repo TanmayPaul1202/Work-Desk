@@ -4,44 +4,91 @@
 {% block title %}About WorkDesk{% endblock %}
 
 {% block main %}
-<section class="about-hero py-5">
-    <div class="container py-lg-5 text-center position-relative">
-        <span class="hero-badge mb-3"><i class="fa-solid fa-circle-nodes"></i> The idea behind WorkDesk</span>
-        <h1 class="display-4 fw-bold mb-3">Good work needs <span class="text-gradient">a clear thread.</span></h1>
-        <p class="lead text-muted col-lg-8 mx-auto">WorkDesk is a focused team workspace for turning a project's moving pieces into progress people can see and trust.</p>
-    </div>
-</section>
-
-<section class="py-5">
-    <div class="container py-lg-3">
-        <div class="row g-5 align-items-center">
-            <div class="col-lg-6">
-                <span class="eyebrow-label">Built around the work</span>
-                <h2 class="section-title mb-3">Clear ownership.<br><span class="text-gradient">Steady momentum.</span></h2>
-                <p class="text-muted">Projects give teams a shared destination. A four-stage board makes the current state visible. Small, explainable planning rules help people notice deadlines and choose the next useful step.</p>
-                <p class="text-muted mb-0">The product keeps its data in the Django application and database. Its Focus Coach uses local heuristics rather than sending task details to an external AI service.</p>
-            </div>
-            <div class="col-lg-6">
-                <div class="about-principles">
-                    <article class="about-principle"><span class="about-principle-icon"><i class="fa-solid fa-eye"></i></span><div><h3>Visible by default</h3><p>Boards, activity and progress give everyone a shared picture of the work.</p></div></article>
-                    <article class="about-principle"><span class="about-principle-icon"><i class="fa-solid fa-user-lock"></i></span><div><h3>Roles with boundaries</h3><p>Project leads organize work; contributors update the tasks assigned to them.</p></div></article>
-                    <article class="about-principle"><span class="about-principle-icon"><i class="fa-solid fa-compass"></i></span><div><h3>Guidance you can inspect</h3><p>Priority and deadline suggestions come from straightforward, local rules.</p></div></article>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-<section class="py-5 about-credit-band">
+<section class="about-intro">
     <div class="container">
-        <div class="row g-4 align-items-center">
-            <div class="col-lg-8">
-                <span class="eyebrow-label">An independent portfolio project</span>
-                <h2 class="section-title mb-2">Made by {{ author }}</h2>
-                <p class="text-muted mb-0">WorkDesk grows from the original Task Management System project. The interface and product direction are being developed in this repository while preserving the original author's credit.</p>
+        <div class="about-intro-copy">
+            <span class="about-kicker"><i class="fa-solid fa-layer-group"></i> ABOUT WORKDESK</span>
+            <h1>Turn project work into <span>shared progress.</span></h1>
+            <p>WorkDesk brings projects, tasks, ownership, and team updates together, so everyone can see what needs attention and what comes next.</p>
+            <div class="about-intro-actions">
+                <a href="{% url 'accounts:signup' %}" class="home-cta">Create your workspace <i class="fa-solid fa-arrow-right"></i></a>
+                <a href="{% url 'accounts:login' %}" class="home-secondary">Sign in</a>
             </div>
-            <div class="col-lg-4 text-lg-end"><a href="{% url 'accounts:signup' %}" class="btn btn-brand btn-lg">Create your workspace <i class="fa-solid fa-arrow-right ms-2"></i></a></div>
         </div>
+        <div class="about-visual">
+            <div class="about-orbit orbit-one" aria-hidden="true"></div>
+            <div class="about-orbit orbit-two" aria-hidden="true"></div>
+            <div class="about-workflow" aria-label="WorkDesk project board preview">
+                <div class="about-workflow-heading"><span><i class="fa-solid fa-table-columns"></i> Website refresh</span><small><i class="fa-solid fa-circle-check"></i> Project board</small></div>
+                <div class="about-progress-copy"><span>Team progress</span><strong>3 of 5 tasks</strong></div>
+                <div class="about-progress-track"><span></span></div>
+                <div class="about-workflow-stages">
+                    <div><i class="about-stage-dot todo"></i><span>To do</span><b>2</b></div>
+                    <div><i class="about-stage-dot doing"></i><span>In progress</span><b>1</b></div>
+                    <div><i class="about-stage-dot review"></i><span>Review</span><b>1</b></div>
+                    <div><i class="about-stage-dot done"></i><span>Done</span><b>1</b></div>
+                </div>
+                <div class="about-preview-tasks">
+                    <div><span class="about-task-check"><i class="fa-solid fa-check"></i></span><span><strong>Confirm launch scope</strong><small>Planning · Medium</small></span><i class="fa-solid fa-ellipsis"></i></div>
+                    <div><span class="about-task-check current"><i class="fa-solid fa-spinner"></i></span><span><strong>Update account settings</strong><small>Build · In progress</small></span><i class="fa-solid fa-ellipsis"></i></div>
+                </div>
+                <div class="about-workflow-bottom"><span><i class="fa-solid fa-users"></i> Shared with your team</span><span><i class="fa-solid fa-arrow-right"></i> Clear next steps</span></div>
+            </div>
+            <div class="about-float-note"><span><i class="fa-solid fa-bolt"></i></span><div><strong>Work stays connected</strong><small>Tasks · People · Progress</small></div></div>
+        </div>
+    </div>
+</section>
+
+<section class="about-roles-section">
+    <div class="container">
+        <div class="about-section-heading">
+            <span class="about-kicker">BUILT FOR THE WHOLE TEAM</span>
+            <h2>One workspace. Clear responsibilities.</h2>
+            <p>Role-based access gives each person the tools and overview that fit their work.</p>
+        </div>
+        <div class="about-roles-grid">
+            <article class="about-role-card admin">
+                <span class="about-role-icon"><i class="fa-solid fa-user-shield"></i></span>
+                <span class="about-role-number">01 · ADMINISTRATOR</span>
+                <h3>See the whole workspace</h3>
+                <p>Review users, projects, tasks, and system activity from one control center.</p>
+            </article>
+            <article class="about-role-card manager">
+                <span class="about-role-icon"><i class="fa-solid fa-user-tie"></i></span>
+                <span class="about-role-number">02 · PROJECT MANAGER</span>
+                <h3>Keep the team moving</h3>
+                <p>Organize projects, assign tasks, and follow team progress and activity.</p>
+            </article>
+            <article class="about-role-card member">
+                <span class="about-role-icon"><i class="fa-solid fa-user-astronaut"></i></span>
+                <span class="about-role-number">03 · TEAM MEMBER</span>
+                <h3>Know your next step</h3>
+                <p>Work through assigned tasks, update progress, and share notes or files.</p>
+            </article>
+        </div>
+        <div class="about-team-note"><i class="fa-solid fa-circle-info"></i><span>Everyone works from the same project information, with access shaped by their role.</span></div>
+    </div>
+</section>
+
+<section class="about-features-section">
+    <div class="container">
+        <div class="about-section-heading">
+            <span class="about-kicker">PRACTICAL TOOLS FOR DAILY WORK</span>
+            <h2>Keep project context close to every task.</h2>
+        </div>
+        <div class="about-features-grid">
+            <article><span><i class="fa-solid fa-list-check"></i></span><div><h3>Organized task details</h3><p>Track status, priority, category, assignee, and due date in one place.</p></div></article>
+            <article><span><i class="fa-solid fa-comments"></i></span><div><h3>Team collaboration</h3><p>Keep comments, activity updates, and submitted files with their task.</p></div></article>
+            <article><span><i class="fa-solid fa-chart-line"></i></span><div><h3>Useful progress views</h3><p>Dashboards summarize completion, workload, deadlines, and project health.</p></div></article>
+            <article><span><i class="fa-solid fa-compass"></i></span><div><h3>Focus Coach</h3><p>Local, explainable rules suggest priorities and help prepare a standup summary.</p></div></article>
+        </div>
+    </div>
+</section>
+
+<section class="about-cta-section">
+    <div class="container">
+        <div><span class="about-kicker">WORKDESK</span><h2>Make the next step clear.</h2><p>Bring your team’s projects and day-to-day work together.</p></div>
+        <a href="{% url 'accounts:signup' %}" class="home-cta">Get started <i class="fa-solid fa-arrow-right"></i></a>
     </div>
 </section>
 {% endblock %}

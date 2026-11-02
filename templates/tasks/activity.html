@@ -19,7 +19,7 @@
                     <div class="timeline-item">
                         <span class="dot bg-gradient-primary"><i class="fa-solid {{ a.icon }}"></i></span>
                         <div class="d-flex flex-wrap align-items-center gap-2">
-                            <img src="{{ a.actor.avatar_url }}" class="avatar avatar-sm">
+                            <img src="{{ a.actor.avatar_url }}" alt="" class="avatar avatar-sm">
                             <span><span class="fw-semibold">{{ a.actor.display_name }}</span> <span class="text-muted">{{ a.verb }}</span></span>
                             {% if a.task %}<a href="{% url 'tasks:detail' a.task.pk %}" class="badge text-bg-light text-decoration-none"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i>View task</a>{% endif %}
                         </div>

@@ -19,26 +19,26 @@
 <div class="section-card p-3 mb-4">
     <form method="get" class="row g-2 align-items-end">
         <div class="col-md-4">
-            <label class="form-label"><i class="fa-solid fa-magnifying-glass me-1"></i>Search</label>
-            <input type="search" name="q" value="{{ filters.q }}" class="form-control" placeholder="Search title or description…">
+            <label class="form-label" for="task-search"><i class="fa-solid fa-magnifying-glass me-1"></i>Search</label>
+            <input id="task-search" type="search" name="q" value="{{ filters.q }}" class="form-control" placeholder="Search title or description…">
         </div>
         <div class="col-6 col-md-2">
-            <label class="form-label">Status</label>
-            <select name="status" class="form-select">
+            <label class="form-label" for="task-status">Status</label>
+            <select id="task-status" name="status" class="form-select">
                 <option value="">All</option>
                 {% for v, l in statuses %}<option value="{{ v }}" {% if filters.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
             </select>
         </div>
         <div class="col-6 col-md-2">
-            <label class="form-label">Priority</label>
-            <select name="priority" class="form-select">
+            <label class="form-label" for="task-priority">Priority</label>
+            <select id="task-priority" name="priority" class="form-select">
                 <option value="">All</option>
                 {% for v, l in priorities %}<option value="{{ v }}" {% if filters.priority == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
             </select>
         </div>
         <div class="col-6 col-md-2">
-            <label class="form-label">Category</label>
-            <select name="category" class="form-select">
+            <label class="form-label" for="task-category">Category</label>
+            <select id="task-category" name="category" class="form-select">
                 <option value="">All</option>
                 {% for v, l in categories %}<option value="{{ v }}" {% if filters.category == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
             </select>
@@ -83,7 +83,7 @@
                     <td><span class="chip" style="background: {{ task.status_meta.color }}22; color: {{ task.status_meta.color }}"><span class="badge-dot" style="background: {{ task.status_meta.color }}"></span>{{ task.get_status_display }}</span></td>
                     <td class="d-none d-lg-table-cell"><span class="priority-{{ task.priority }} fw-semibold"><i class="fa-solid {{ task.priority_meta.icon }} me-1"></i>{{ task.get_priority_display }}</span></td>
                     <td class="d-none d-lg-table-cell">
-                        {% if task.assignee %}<img src="{{ task.assignee.avatar_url }}" class="avatar avatar-sm me-1" title="{{ task.assignee.display_name }}"> {{ task.assignee.display_name }}{% else %}<span class="text-muted">Unassigned</span>{% endif %}
+                        {% if task.assignee %}<img src="{{ task.assignee.avatar_url }}" alt="" class="avatar avatar-sm me-1" title="{{ task.assignee.display_name }}"> {{ task.assignee.display_name }}{% else %}<span class="text-muted">Unassigned</span>{% endif %}
                     </td>
                     <td class="d-none d-md-table-cell">
                         {% if task.due_date %}<span class="{% if task.is_overdue %}text-danger fw-semibold{% else %}text-muted{% endif %}"><i class="fa-regular fa-calendar me-1"></i>{{ task.due_date|date:"M d" }}</span>{% else %}<span class="text-muted">—</span>{% endif %}

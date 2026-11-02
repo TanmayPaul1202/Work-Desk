@@ -3,6 +3,7 @@
 
 {% block body %}
 {% with ns=request.resolver_match.namespace url=request.resolver_match.url_name %}
+<a class="skip-link" href="#app-main">Skip to main content</a>
 <div class="app-shell">
     <div class="sidebar-backdrop"></div>
 
@@ -22,6 +23,8 @@
 
             <div class="nav-section">Administration</div>
             <a class="side-link {% if url == 'user_list' or url == 'user_create' or url == 'user_edit' %}active{% endif %}" href="{% url 'accounts:user_list' %}"><i class="fa-solid fa-users-gear"></i> User Management</a>
+            <a class="side-link {% if url == 'privacy_requests_admin' %}active{% endif %}" href="{% url 'accounts:privacy_requests_admin' %}"><i class="fa-solid fa-shield-heart"></i> Privacy Requests</a>
+            <a class="side-link" href="https://supabase.com/dashboard/project/nghvlibauxjdqawddlvd/editor?schema=public&amp;table=accounts_user" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-database"></i> Supabase User Table</a>
             <a class="side-link {% if url == 'project_list' or url == 'board' or url == 'project_form' %}active{% endif %}" href="{% url 'tasks:project_list' %}"><i class="fa-solid fa-diagram-project"></i> All Projects</a>
             <a class="side-link {% if url == 'task_list' or url == 'detail' or url == 'task_form' %}active{% endif %}" href="{% url 'tasks:task_list' %}"><i class="fa-solid fa-list-check"></i> All Tasks</a>
 
@@ -29,8 +32,7 @@
             <a class="side-link {% if url == 'activity' %}active{% endif %}" href="{% url 'tasks:activity' %}"><i class="fa-solid fa-wave-square"></i> System Activity</a>
             <a class="side-link {% if ns == 'ai_assistant' %}active{% endif %}" href="{% url 'ai_assistant:assistant' %}"><i class="fa-solid fa-robot"></i> Focus Coach</a>
 
-            <div class="nav-section">System</div>
-            <a class="side-link" href="/django-admin/" target="_blank"><i class="fa-solid fa-toolbox"></i> Django Admin</a>
+            <div class="nav-section">Account</div>
             <a class="side-link {% if url == 'profile' %}active{% endif %}" href="{% url 'accounts:profile' %}"><i class="fa-solid fa-id-badge"></i> My Profile</a>
 
             {% elif user.is_manager %}
@@ -67,12 +69,12 @@
 
         <div class="sidebar-foot">
             <div class="d-flex align-items-center gap-2">
-                <img src="{{ user.avatar_url }}" alt="{{ user.display_name }}" class="avatar avatar-md">
+                <img src="{{ user.avatar_url }}" alt="" class="avatar avatar-md">
                 <div class="flex-grow-1 min-w-0">
                     <div class="fw-semibold text-white text-truncate">{{ user.display_name }}</div>
                     <div class="small text-white-50 text-truncate">{{ user.job_title|default:theme.label }}</div>
                 </div>
-                <a href="{% url 'accounts:logout' %}" class="btn btn-sm btn-outline-light rounded-circle" title="Log out"
+                <a href="{% url 'accounts:logout' %}" class="btn btn-sm btn-outline-light rounded-circle" aria-label="Log out"
                    onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
                     <i class="fa-solid fa-arrow-right-from-bracket"></i>
                 </a>
@@ -88,18 +90,19 @@
             <h1 class="page-title">{% block page_title %}Dashboard{% endblock %}</h1>
             <form class="search-box d-none d-md-block ms-auto" action="{% url 'tasks:task_list' %}" method="get">
                 <i class="fa-solid fa-magnifying-glass"></i>
-                <input type="search" name="q" class="form-control" placeholder="Search tasks…" value="{{ request.GET.q }}">
+                <label class="visually-hidden" for="global-task-search">Search tasks</label>
+                <input type="search" id="global-task-search" name="q" class="form-control" placeholder="Search tasks…" value="{{ request.GET.q }}">
             </form>
             <div class="d-flex align-items-center gap-2 {% block topbar_ms %}ms-md-0 ms-auto{% endblock %}">
-                <a href="{% url 'ai_assistant:assistant' %}" class="btn btn-soft" title="Focus Coach"><i class="fa-solid fa-wand-magic-sparkles"></i></a>
+                <a href="{% url 'ai_assistant:assistant' %}" class="btn btn-soft" aria-label="Open Focus Coach"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i></a>
                 {% if user.is_admin or user.is_manager %}
                 <a href="{% url 'tasks:task_create' %}" class="btn btn-brand"><i class="fa-solid fa-plus me-1"></i><span class="d-none d-sm-inline">New Task</span></a>
                 {% else %}
                 <a href="{% url 'tasks:task_list' %}?mine=1" class="btn btn-brand"><i class="fa-solid fa-list-check me-1"></i><span class="d-none d-sm-inline">My Tasks</span></a>
                 {% endif %}
                 <div class="dropdown">
-                    <a href="#" class="d-block" data-bs-toggle="dropdown">
-                        <img src="{{ user.avatar_url }}" alt="me" class="avatar avatar-sm">
+                    <a href="#" class="d-block" data-bs-toggle="dropdown" aria-label="Open account menu" aria-expanded="false">
+                        <img src="{{ user.avatar_url }}" alt="" class="avatar avatar-sm">
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-3 mt-2">
                         <li class="dropdown-header">Signed in as <strong>{{ user.username }}</strong></li>
@@ -112,7 +115,7 @@
             </div>
         </header>
 
-        <main class="page-body">
+        <main class="page-body" id="app-main">
             {% block app_content %}{% endblock %}
         </main>
     </div>

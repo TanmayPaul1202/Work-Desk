@@ -27,7 +27,7 @@
         <div class="fw-head fs-4">{{ top_performer.user.display_name }}</div>
     </div>
     <div class="text-end"><div class="fw-head fs-3">{{ top_performer.done }}</div><small class="opacity-75">tasks completed · {{ top_performer.rate }}%</small></div>
-    <img src="{{ top_performer.user.avatar_url }}" class="avatar avatar-lg d-none d-md-block">
+    <img src="{{ top_performer.user.avatar_url }}" alt="" class="avatar avatar-lg d-none d-md-block">
 </div>
 {% endif %}
 
@@ -56,7 +56,7 @@
                     <tbody>
                         {% for row in team_perf %}
                         <tr>
-                            <td class="ps-4"><div class="d-flex align-items-center gap-2"><img src="{{ row.user.avatar_url }}" class="avatar avatar-sm"><div><div class="fw-semibold">{{ row.user.display_name }}</div><small class="text-muted">{{ row.user.job_title|default:"Team Member" }}</small></div></div></td>
+                            <td class="ps-4"><div class="d-flex align-items-center gap-2"><img src="{{ row.user.avatar_url }}" alt="" class="avatar avatar-sm"><div><div class="fw-semibold">{{ row.user.display_name }}</div><small class="text-muted">{{ row.user.job_title|default:"Team Member" }}</small></div></div></td>
                             <td><span class="fw-semibold text-success">{{ row.done }}</span></td>
                             <td>{{ row.open }}</td>
                             <td>{% if row.overdue %}<span class="text-danger fw-semibold">{{ row.overdue }}</span>{% else %}0{% endif %}</td>

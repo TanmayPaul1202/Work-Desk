@@ -1,0 +1,29 @@
+{% extends 'base_app.html' %}
+{% block title %}Privacy Requests — WorkDesk{% endblock %}
+{% block page_title %}Privacy Requests{% endblock %}
+{% block app_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div><h2 class="fw-head mb-1">Privacy requests and complaints</h2><p class="text-muted mb-0">Handle personal-data requests privately and verify identity before sharing or changing account data.</p></div>
+    <a class="btn btn-ghost" href="{% url 'accounts:privacy_request' %}">Open public request form</a>
+</div>
+<div class="section-card">
+    <div class="table-responsive"><table class="table align-middle mb-0">
+        <thead><tr><th>Received</th><th>Request</th><th>Contact</th><th>Details</th><th>Status</th><th>Update</th></tr></thead>
+        <tbody>
+        {% for item in requests_page %}
+        <tr>
+            <td>{{ item.created_at|date:'M d, Y H:i' }}</td><td>{{ item.get_kind_display }}</td>
+            <td>{{ item.name }}<br><a href="mailto:{{ item.email }}">{{ item.email }}</a></td>
+            <td class="privacy-request-details">{{ item.details|linebreaksbr }}</td>
+            <td>{{ item.get_status_display }}</td>
+            <td><form method="post" action="{% url 'accounts:privacy_request_update' item.pk %}" class="d-flex gap-2">
+                {% csrf_token %}<label class="visually-hidden" for="status-{{ item.pk }}">Status for request {{ item.pk }}</label>
+                <select class="form-select form-select-sm" name="status" id="status-{{ item.pk }}">{% for value,label in statuses %}<option value="{{ value }}" {% if item.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+                <button class="btn btn-sm btn-brand" type="submit">Save</button>
+            </form></td>
+        </tr>
+        {% empty %}<tr><td colspan="6"><div class="empty-state"><p>No privacy requests have been submitted.</p></div></td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% endblock %}

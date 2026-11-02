@@ -25,7 +25,7 @@
                     </div>
                     {% if can_edit %}
                     <div class="dropdown">
-                        <button class="btn btn-ghost" data-bs-toggle="dropdown"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                        <button class="btn btn-ghost" type="button" data-bs-toggle="dropdown" aria-label="Task actions" aria-expanded="false"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></button>
                         <ul class="dropdown-menu dropdown-menu-end shadow border-0">
                             <li><a class="dropdown-item" href="{% url 'tasks:task_edit' task.pk %}"><i class="fa-solid fa-pen me-2"></i>Edit</a></li>
                             <li><hr class="dropdown-divider"></li>
@@ -75,11 +75,11 @@
                     <input type="hidden" name="action" value="attachment">
                     <div class="row g-2">
                         <div class="col-md-5">
-                            <label class="form-label"><i class="fa-solid fa-upload me-1"></i>Upload a file</label>
+                            <label class="form-label" for="{{ attachment_form.file.id_for_label }}"><i class="fa-solid fa-upload me-1"></i>Upload a file</label>
                             {{ attachment_form.file }}
                         </div>
                         <div class="col-md-7">
-                            <label class="form-label"><i class="fa-solid fa-pen me-1"></i>Note / update</label>
+                            <label class="form-label" for="{{ attachment_form.note.id_for_label }}"><i class="fa-solid fa-pen me-1"></i>Note / update</label>
                             {{ attachment_form.note }}
                         </div>
                     </div>
@@ -118,8 +118,9 @@
             <div class="p-4">
                 <form method="post" class="d-flex gap-2 mb-4">
                     {% csrf_token %}
-                    <img src="{{ user.avatar_url }}" class="avatar avatar-md">
+                    <img src="{{ user.avatar_url }}" alt="" class="avatar avatar-md">
                     <div class="flex-grow-1">
+                        <label class="visually-hidden" for="{{ form.body.id_for_label }}">Write a comment</label>
                         {{ form.body }}
                         <div class="text-end mt-2"><button class="btn btn-brand btn-sm"><i class="fa-solid fa-paper-plane me-1"></i>Comment</button></div>
                     </div>
@@ -127,7 +128,7 @@
                 <div class="d-grid gap-3">
                     {% for c in comments %}
                     <div class="d-flex gap-2">
-                        <img src="{{ c.author.avatar_url }}" class="avatar avatar-md">
+                        <img src="{{ c.author.avatar_url }}" alt="" class="avatar avatar-md">
                         <div class="flex-grow-1">
                             <div class="bg-light rounded-3 p-3">
                                 <div class="d-flex justify-content-between"><span class="fw-semibold">{{ c.author.display_name }}</span><small class="text-muted">{{ c.created_at|naturaltime }}</small></div>
@@ -150,7 +151,7 @@
             <div class="p-4 d-grid gap-3">
                 <div class="d-flex justify-content-between"><span class="text-muted"><i class="fa-solid fa-diagram-project me-2"></i>Project</span><a href="{% url 'tasks:board' task.project.pk %}" class="fw-semibold text-decoration-none">{{ task.project.name }}</a></div>
                 <div class="d-flex justify-content-between align-items-center"><span class="text-muted"><i class="fa-solid fa-user me-2"></i>Assignee</span>
-                    <span>{% if task.assignee %}<img src="{{ task.assignee.avatar_url }}" class="avatar avatar-sm me-1">{{ task.assignee.display_name }}{% else %}<span class="text-muted">Unassigned</span>{% endif %}</span>
+                    <span>{% if task.assignee %}<img src="{{ task.assignee.avatar_url }}" alt="" class="avatar avatar-sm me-1">{{ task.assignee.display_name }}{% else %}<span class="text-muted">Unassigned</span>{% endif %}</span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center"><span class="text-muted"><i class="fa-solid fa-pen-clip me-2"></i>Reporter</span>
                     <span>{% if task.reporter %}{{ task.reporter.display_name }}{% else %}—{% endif %}</span>

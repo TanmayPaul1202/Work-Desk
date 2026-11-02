@@ -18,14 +18,16 @@ from .models import Activity, Attachment, Project, Task, log_activity
 
 
 def _visible_projects(user):
-    if user.is_admin() or user.is_manager():
+    if user.is_admin():
         return Project.objects.all()
     return Project.objects.filter(Q(members=user) | Q(owner=user)).distinct()
 
 
 def _visible_tasks(user):
-    if user.is_admin() or user.is_manager():
+    if user.is_admin():
         return Task.objects.all()
+    if user.is_manager():
+        return Task.objects.filter(project__in=_visible_projects(user)).distinct()
     return Task.objects.filter(
         Q(project__members=user) | Q(project__owner=user) | Q(assignee=user)
     ).distinct()
@@ -231,6 +233,8 @@ def task_create(request):
                 task = form.save(commit=False)
                 task.reporter = request.user
                 task.save()
+                if task.assignee_id:
+                    task.project.members.add(task.assignee_id)
                 log_activity(request.user, f'created task “{task.title}”',
                              icon='fa-plus', project=task.project, task=task)
             messages.success(request, 'Task created.')
@@ -257,6 +261,8 @@ def task_edit(request, pk):
         if form.is_valid():
             with transaction.atomic():
                 task = form.save()
+                if task.assignee_id:
+                    task.project.members.add(task.assignee_id)
                 log_activity(request.user, f'updated task “{task.title}”',
                              icon='fa-pen', project=task.project, task=task)
             messages.success(request, 'Task updated.')

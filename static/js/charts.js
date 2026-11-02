@@ -27,6 +27,56 @@
         titleColor: "#fff", bodyColor: "#e2e8f0", displayColors: false,
     };
 
+    if (data.trend) make("trendChart", {
+        type: "line",
+        data: { labels: data.trend.labels, datasets: [{
+            label: "Completed tasks", data: data.trend.data,
+            borderColor: BLUE, backgroundColor: "rgba(47,107,255,.12)",
+            fill: true, tension: .35, borderWidth: 3, pointRadius: 2,
+        }] },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { tooltip },
+            scales: {
+                y: { beginAtZero: true, border: { display: false }, grid: { color: "#eef2f7" }, ticks: { precision: 0 } },
+                x: { border: { display: false }, grid: { display: false } },
+            },
+        },
+    });
+
+    if (data.status) make("statusChart", {
+        type: "doughnut",
+        data: { labels: data.status.labels, datasets: [{
+            data: data.status.data, backgroundColor: data.status.colors, borderWidth: 0, hoverOffset: 5,
+        }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: "68%", plugins: { tooltip, legend: { display: true, position: "bottom" } } },
+    });
+
+    if (data.workload) make("workloadChart", {
+        type: "bar",
+        data: { labels: data.workload.labels, datasets: [{
+            label: "Open tasks", data: data.workload.data,
+            backgroundColor: data.workload.labels.map((_, i) => data.workload.colors[i % data.workload.colors.length]),
+            borderRadius: 7, maxBarThickness: 28,
+        }] },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { tooltip },
+            scales: {
+                y: { beginAtZero: true, border: { display: false }, grid: { color: "#eef2f7" }, ticks: { precision: 0 } },
+                x: { border: { display: false }, grid: { display: false } },
+            },
+        },
+    });
+
+    if (data.priority) make("priorityChart", {
+        type: "doughnut",
+        data: { labels: data.priority.labels, datasets: [{
+            data: data.priority.data, backgroundColor: data.priority.colors, borderWidth: 0, hoverOffset: 5,
+        }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: "68%", plugins: { tooltip, legend: { display: true, position: "bottom" } } },
+    });
+
     // ---- Revenue-style area chart (monthly completion trend) ----
     if (data.trend6) {
         const el = document.getElementById("areaChart");

@@ -1,0 +1,25 @@
+{% extends 'base_public.html' %}
+{% block title %}{% block legal_title %}WorkDesk policies{% endblock %}{% endblock %}
+{% block main %}
+<section class="legal-page">
+    <div class="container legal-container">
+        <header class="legal-header">
+            <span class="legal-kicker">WORKDESK POLICIES</span>
+            <h1>{% block legal_heading %}WorkDesk policies{% endblock %}</h1>
+            <p>Effective date: 2 November 2026</p>
+        </header>
+        <div class="legal-layout">
+            <nav class="legal-toc" aria-label="Policy pages">
+                <a href="{% url 'accounts:privacy_policy' %}">Privacy Policy</a>
+                <a href="{% url 'accounts:terms' %}">Terms of Service</a>
+                <a href="{% url 'accounts:cookies_policy' %}">Cookies Policy</a>
+                <a href="{% url 'accounts:refund_policy' %}">Refund Policy</a>
+                <a href="{% url 'accounts:privacy_request' %}">Privacy request / complaint</a>
+            </nav>
+            <article class="legal-content">
+                {% block legal_content %}{% endblock %}
+            </article>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -59,9 +59,9 @@
         <div class="section-card h-100">
             <div class="card-head"><h5><i class="fa-solid fa-flask icon-tile bg-gradient-primary"></i> Live Task Analyzer</h5></div>
             <div class="p-4">
-                <label class="form-label">Task title</label>
+                <label class="form-label" for="an-title">Task title</label>
                 <input type="text" id="an-title" class="form-control form-control-lg mb-3" placeholder="e.g. Fix urgent login bug before Friday">
-                <label class="form-label">Description <span class="text-muted">(optional)</span></label>
+                <label class="form-label" for="an-description">Description <span class="text-muted">(optional)</span></label>
                 <textarea id="an-desc" class="form-control mb-3" rows="3" placeholder="Add details like 'redesign the responsive dashboard'…"></textarea>
                 <button id="an-run" class="btn btn-brand"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>Analyze</button>
 
@@ -101,7 +101,7 @@
                         <tbody>
                             {% for row in workload.rows %}
                             <tr>
-                                <td><img src="{{ row.user.avatar_url }}" class="avatar avatar-sm me-2">{{ row.user.display_name }}</td>
+                                <td><img src="{{ row.user.avatar_url }}" alt="" class="avatar avatar-sm me-2">{{ row.user.display_name }}</td>
                                 <td>{{ row.open }}</td>
                                 <td><div class="progress" style="width:120px;"><div class="progress-bar" style="width: {{ row.load }}0%"></div></div></td>
                                 <td><span class="badge text-bg-{{ row.status.1 }}">{{ row.status.0 }}</span></td>

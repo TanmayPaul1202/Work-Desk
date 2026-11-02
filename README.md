@@ -109,23 +109,23 @@ WorkDesk supports SQLite for local development and PostgreSQL through environmen
 
 To configure Supabase PostgreSQL:
 
-1. Open your Supabase project dashboard.
-2. Select **Connect** and choose an appropriate PostgreSQL connection method, such as the Session Pooler.
-3. Copy the connection URI and configure its password locally.
-4. Place the connection string in your local `.env` file as `DATABASE_URL`.
-5. Ensure SSL is required and that `.env` is excluded from Git.
+1. Open the Supabase project dashboard and select **Connect**.
+2. Copy a PostgreSQL connection URI. Use the Session Pooler when the application host cannot reach Supabase's direct database endpoint (for example, many IPv4-only hosts).
+3. Replace the URI's password placeholder with the database password from the Supabase project's database settings. URL-encode special characters in the password.
+4. Put the complete URI in your local `.env` file as `DATABASE_URL` and require SSL with `?sslmode=require` (or `&sslmode=require` if the URI already has query parameters).
+5. Keep `.env` out of version control. `.env.example` is a template and should not contain real credentials.
 
 Example `.env` configuration:
 
 ```dotenv
-DATABASE_URL="YOUR_POSTGRESQL_CONNECTION_URI"
+DATABASE_URL="postgresql://postgres.PROJECT_REF:YOUR_URL_ENCODED_DATABASE_PASSWORD@HOST:PORT/postgres?sslmode=require"
 ```
 
-Replace the placeholder with your actual connection URI. Never commit credentials or share the URI publicly.
+Use the exact username, host, port, and database shown by Supabase's **Connect** panel; pooler usernames commonly include the project reference. The Supabase project URL and publishable key are for Supabase client APIs. They are not a PostgreSQL connection URI or database password, and this Django application uses PostgreSQL directly through `DATABASE_URL`.
 
 Copy `.env.example` to `.env` if the project provides that template. The application is configured to use SQLite when `DATABASE_URL` is empty or unset, according to the current configuration.
 
-**Important:** Switching the database configuration does not automatically transfer existing SQLite records. Back up the SQLite database and complete a verified data migration before relying on PostgreSQL.
+**Important:** Switching the database configuration does not automatically transfer existing SQLite records. Back up the SQLite database and complete a verified data migration before relying on PostgreSQL. After configuring `DATABASE_URL`, apply the repository's Django migrations with `python manage.py migrate --noinput`. Do not run migrations against a production database until its backup and target have been confirmed.
 
 ## Production Deployment
 
@@ -179,6 +179,12 @@ The documented security measures include:
 - Environment-based configuration for sensitive settings.
 
 File validation is not a substitute for malware scanning. Review authorization rules and production settings carefully before making the application publicly accessible.
+
+## Privacy, Terms, and Cookies
+
+Public policy pages are available from the footer: Privacy Policy, Terms of Service, Cookies Policy, Refund Policy, and the privacy request/complaint form. The request form and durable policy acceptance require the `accounts.0003_user_legal_acceptance_at_and_more` migration. After applying it, existing accounts must accept the current terms on their next sign-in. Back up the target database and confirm its connection before applying migrations with `python manage.py migrate`.
+
+The app currently uses essential Django session and CSRF cookies and has no analytics or advertising trackers. Bootstrap and Font Awesome are loaded from third-party CDNs; see the Privacy and Cookies policies and [`docs/PRIVACY_AND_RELEASE_REVIEW.md`](docs/PRIVACY_AND_RELEASE_REVIEW.md) for the inventory and remaining launch checks. These draft policies do not certify legal compliance; confirm the operating entity, contact details, provider terms, retention periods, and applicable law before public or paid use.
 
 ## Tests and Code Checks
 

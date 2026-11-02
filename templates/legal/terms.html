@@ -1,0 +1,24 @@
+{% extends 'legal/base_legal.html' %}
+{% block legal_title %}Terms of Service — WorkDesk{% endblock %}
+{% block legal_heading %}Terms of Service{% endblock %}
+{% block legal_content %}
+<p class="legal-lead">These terms cover use of WorkDesk, a project and task-management application currently presented as a portfolio project by Tanmay Paul.</p>
+<h2>Accounts and access</h2>
+<p>Provide accurate account details, keep your sign-in credentials private, and notify your workspace Administrator if you believe an account has been accessed without permission. Workspace access is assigned by role. Administrators and project managers can access broader workspace information than team members.</p>
+<h2>Acceptable use</h2>
+<p>Use WorkDesk lawfully and only for work you are permitted to manage. Do not probe, disrupt, overload, or attempt unauthorized access to the service; upload malware; violate another person’s privacy or intellectual-property rights; or use the service to store unlawful content.</p>
+<h2>Your workspace content</h2>
+<p>You retain responsibility for the projects, task text, comments, files, and other materials you submit. You must have the rights and permissions needed to upload or share them. You grant the operator permission to store and display this content only as needed to provide WorkDesk to your workspace and respond to support or security issues.</p>
+<h2>Availability and changes</h2>
+<p>WorkDesk is an evolving portfolio project. Features may change, and availability, data recovery, or uninterrupted operation is not guaranteed. Do not use this project as the sole store of critical records; keep independent backups of important work.</p>
+<h2>Third-party components and content</h2>
+<p>The interface uses third-party Bootstrap and Font Awesome assets. Their respective licence terms apply to those components. No stock-photo library is currently used. User-uploaded images and files remain the responsibility of the uploader.</p>
+<h2>Suspension and termination</h2>
+<p>An Administrator may deactivate workspace accounts to manage access. The operator may restrict access where needed to address abuse, security, legal requirements, or service operation. Data deletion requests are handled under the <a href="{% url 'accounts:privacy_policy' %}">Privacy Policy</a>.</p>
+<h2>Paid services</h2>
+<p>WorkDesk currently has no in-app checkout, subscription, or paid plan. If paid services are introduced, these terms and the refund policy must be updated before payment is accepted.</p>
+<h2>Liability and governing law</h2>
+<p>To the extent permitted by applicable law, WorkDesk is provided for project and demonstration use without a promise that it will meet every requirement or remain available. Nothing in these terms excludes liability that cannot lawfully be excluded. The operator’s legal identity, business address, and governing jurisdiction have not been supplied and must be confirmed before public commercial operation.</p>
+<h2>Contact</h2>
+<p>For account or terms questions, use the <a href="{% url 'accounts:privacy_request' %}">contact and privacy request form</a>.</p>
+{% endblock %}

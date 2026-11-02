@@ -13,22 +13,22 @@
                 <form method="post" novalidate>
                     {% csrf_token %}
                     <div class="mb-3">
-                        <label class="form-label">Title</label>
+                        <label class="form-label" for="{{ form.title.id_for_label }}">Title</label>
                         {{ form.title }}
                         {% for e in form.title.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Description</label>
+                        <label class="form-label" for="{{ form.description.id_for_label }}">Description</label>
                         {{ form.description }}
                     </div>
                     <div class="row g-3">
-                        <div class="col-md-6"><label class="form-label">Project</label>{{ form.project }}{% for e in form.project.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
-                        <div class="col-md-6"><label class="form-label">Assignee</label>{{ form.assignee }}</div>
-                        <div class="col-md-4"><label class="form-label">Status</label>{{ form.status }}</div>
-                        <div class="col-md-4"><label class="form-label">Priority</label>{{ form.priority }}</div>
-                        <div class="col-md-4"><label class="form-label">Category</label>{{ form.category }}</div>
-                        <div class="col-md-6"><label class="form-label">Due date</label>{{ form.due_date }}</div>
-                        <div class="col-md-6"><label class="form-label">Estimate (hours)</label>{{ form.estimate_hours }}</div>
+                        <div class="col-md-6"><label class="form-label" for="{{ form.project.id_for_label }}">Project</label>{{ form.project }}{% for e in form.project.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+                        <div class="col-md-6"><label class="form-label" for="{{ form.assignee.id_for_label }}">Assignee</label>{{ form.assignee }}</div>
+                        <div class="col-md-4"><label class="form-label" for="{{ form.status.id_for_label }}">Status</label>{{ form.status }}</div>
+                        <div class="col-md-4"><label class="form-label" for="{{ form.priority.id_for_label }}">Priority</label>{{ form.priority }}</div>
+                        <div class="col-md-4"><label class="form-label" for="{{ form.category.id_for_label }}">Category</label>{{ form.category }}</div>
+                        <div class="col-md-6"><label class="form-label" for="{{ form.due_date.id_for_label }}">Due date</label>{{ form.due_date }}</div>
+                        <div class="col-md-6"><label class="form-label" for="{{ form.estimate_hours.id_for_label }}">Estimate (hours)</label>{{ form.estimate_hours }}</div>
                     </div>
                     <div class="mt-4 d-flex gap-2">
                         <button class="btn btn-brand"><i class="fa-solid fa-floppy-disk me-1"></i>Save Task</button>

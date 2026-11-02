@@ -1,14 +1,21 @@
 {% extends 'base.html' %}
 {% load static %}
 
+{% block extra_head %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&display=swap" rel="stylesheet">
+{% endblock %}
+
 {% block body %}
+<a class="skip-link" href="#main-content">Skip to main content</a>
 <nav class="navbar navbar-expand-lg navbar-public sticky-top">
     <div class="container">
         <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'accounts:home' %}">
             <span class="brand-logo"><i class="fa-solid fa-circle-nodes"></i></span>
             <span class="brand-name text-gradient">WorkDesk</span>
         </a>
-        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navmenu">
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navmenu" aria-controls="navmenu" aria-expanded="false" aria-label="Toggle navigation">
             <i class="fa-solid fa-bars"></i>
         </button>
         <div class="collapse navbar-collapse" id="navmenu">
@@ -17,7 +24,7 @@
                 <li class="nav-item"><a class="nav-link" href="{% url 'accounts:home' %}#features"><i class="fa-solid fa-star me-1"></i> Features</a></li>
                 <li class="nav-item"><a class="nav-link" href="{% url 'accounts:about' %}"><i class="fa-solid fa-circle-info me-1"></i> About Us</a></li>
             </ul>
-            <div class="d-flex align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2">
                 {% if user.is_authenticated %}
                     <a href="{% url 'dashboard:home' %}" class="btn btn-brand"><i class="fa-solid fa-gauge-high me-1"></i> Dashboard</a>
                 {% else %}
@@ -29,7 +36,7 @@
     </div>
 </nav>
 
-{% block main %}{% endblock %}
+<main id="main-content">{% block main %}{% endblock %}</main>
 
 <footer class="site-footer">
     <div class="container">
@@ -65,9 +72,16 @@
                 </aside>
             </div>
         </div>
+        <nav class="footer-policy-row" aria-label="Policies and privacy">
+            <a href="{% url 'accounts:privacy_policy' %}">Privacy Policy</a>
+            <a href="{% url 'accounts:terms' %}">Terms of Service</a>
+            <a href="{% url 'accounts:cookies_policy' %}">Cookies Policy</a>
+            <a href="{% url 'accounts:refund_policy' %}">Refund Policy</a>
+            <a href="{% url 'accounts:privacy_request' %}">Privacy request / complaint</a>
+        </nav>
         <div class="footer-bottom">
             <span>&copy; {% now "Y" %} WorkDesk</span>
-            <span>Original project credit: <b>Tanmay Paul</b></span>
+            <span>By Tanmay Paul</span>
         </div>
     </div>
 </footer>

@@ -13,14 +13,14 @@
                 <form method="post" novalidate>
                     {% csrf_token %}
                     <div class="row g-3">
-                        <div class="col-md-8"><label class="form-label">Project name</label>{{ form.name }}{% for e in form.name.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
-                        <div class="col-md-4"><label class="form-label">Key</label>{{ form.key }}{% for e in form.key.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
-                        <div class="col-12"><label class="form-label">Description</label>{{ form.description }}</div>
-                        <div class="col-md-4"><label class="form-label">Status</label>{{ form.status }}</div>
-                        <div class="col-md-4"><label class="form-label">Color</label>{{ form.color }}</div>
-                        <div class="col-md-4"><label class="form-label">Icon <span class="text-muted small">(Font Awesome)</span></label>{{ form.icon }}</div>
-                        <div class="col-md-8"><label class="form-label">Members</label>{{ form.members }}<div class="form-text">Hold Ctrl/Cmd to select multiple.</div></div>
-                        <div class="col-md-4"><label class="form-label">Due date</label>{{ form.due_date }}</div>
+                        <div class="col-md-8"><label class="form-label" for="{{ form.name.id_for_label }}">Project name</label>{{ form.name }}{% for e in form.name.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+                        <div class="col-md-4"><label class="form-label" for="{{ form.key.id_for_label }}">Key</label>{{ form.key }}{% for e in form.key.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+                        <div class="col-12"><label class="form-label" for="{{ form.description.id_for_label }}">Description</label>{{ form.description }}</div>
+                        <div class="col-md-4"><label class="form-label" for="{{ form.status.id_for_label }}">Status</label>{{ form.status }}</div>
+                        <div class="col-md-4"><label class="form-label" for="{{ form.color.id_for_label }}">Color</label>{{ form.color }}</div>
+                        <div class="col-md-4"><label class="form-label" for="{{ form.icon.id_for_label }}">Icon <span class="text-muted small">(Font Awesome)</span></label>{{ form.icon }}</div>
+                        <div class="col-md-8"><label class="form-label" for="{{ form.members.id_for_label }}">Members</label>{{ form.members }}<div class="form-text">Use the keyboard selection controls to choose multiple people.</div></div>
+                        <div class="col-md-4"><label class="form-label" for="{{ form.due_date.id_for_label }}">Due date</label>{{ form.due_date }}</div>
                     </div>
                     <div class="mt-4 d-flex gap-2">
                         <button class="btn btn-brand"><i class="fa-solid fa-floppy-disk me-1"></i>Save Project</button>

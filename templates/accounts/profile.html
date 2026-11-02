@@ -10,7 +10,7 @@
     <div class="col-lg-4">
         <div class="section-card p-4 text-center">
             <div class="bg-gradient-primary rounded-2xl p-4 mb-3" style="margin:-1.5rem -1.5rem 1rem;">
-                <img src="{{ user.avatar_url }}" alt="{{ user.display_name }}" class="avatar avatar-lg mx-auto d-block">
+                <img src="{{ user.avatar_url }}" alt="Profile avatar for {{ user.display_name }}" class="avatar avatar-lg mx-auto d-block">
             </div>
             <h4 class="fw-head mb-0">{{ user.display_name }}</h4>
             <div class="text-muted">{{ user.job_title|default:"Team member" }}</div>
@@ -37,14 +37,14 @@
                 <form method="post" enctype="multipart/form-data" novalidate>
                     {% csrf_token %}
                     <div class="row g-3">
-                        <div class="col-md-6"><label class="form-label">First name</label>{{ form.first_name }}</div>
-                        <div class="col-md-6"><label class="form-label">Last name</label>{{ form.last_name }}</div>
-                        <div class="col-md-6"><label class="form-label">Email</label>{{ form.email }}</div>
-                        <div class="col-md-6"><label class="form-label">Job title</label>{{ form.job_title }}</div>
-                        <div class="col-md-6"><label class="form-label">Phone</label>{{ form.phone }}</div>
-                        <div class="col-md-6"><label class="form-label">Accent color</label>{{ form.color }}</div>
-                        <div class="col-12"><label class="form-label">Bio</label>{{ form.bio }}</div>
-                        <div class="col-12"><label class="form-label">Avatar</label>{{ form.avatar }}<div class="form-text">Leave empty to use your auto-generated avatar.</div></div>
+                        <div class="col-md-6"><label class="form-label" for="{{ form.first_name.id_for_label }}">First name</label>{{ form.first_name }}</div>
+                        <div class="col-md-6"><label class="form-label" for="{{ form.last_name.id_for_label }}">Last name</label>{{ form.last_name }}</div>
+                        <div class="col-md-6"><label class="form-label" for="{{ form.email.id_for_label }}">Email</label>{{ form.email }}</div>
+                        <div class="col-md-6"><label class="form-label" for="{{ form.job_title.id_for_label }}">Job title (optional)</label>{{ form.job_title }}</div>
+                        <div class="col-md-6"><label class="form-label" for="{{ form.phone.id_for_label }}">Phone</label>{{ form.phone }}</div>
+                        <div class="col-md-6"><label class="form-label" for="{{ form.color.id_for_label }}">Accent color</label>{{ form.color }}</div>
+                        <div class="col-12"><label class="form-label" for="{{ form.bio.id_for_label }}">Bio</label>{{ form.bio }}</div>
+                        <div class="col-12"><label class="form-label" for="{{ form.avatar.id_for_label }}">Avatar</label>{{ form.avatar }}<div class="form-text">Leave empty to use your auto-generated avatar.</div></div>
                     </div>
                     <div class="mt-4 d-flex gap-2">
                         <button class="btn btn-brand" type="submit"><i class="fa-solid fa-floppy-disk me-2"></i>Save Changes</button>

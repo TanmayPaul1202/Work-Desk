@@ -27,40 +27,40 @@
                 <div class="row g-3">
                     {% if mode == 'create' %}
                     <div class="col-md-6">
-                        <label class="form-label">Username</label>
+                        <label class="form-label" for="{{ form.username.id_for_label }}">Username</label>
                         {{ form.username }}
                         {% for e in form.username.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
                     </div>
                     {% endif %}
                     <div class="col-md-6">
-                        <label class="form-label">First name</label>
+                        <label class="form-label" for="{{ form.first_name.id_for_label }}">First name</label>
                         {{ form.first_name }}
                         {% for e in form.first_name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Last name</label>
+                        <label class="form-label" for="{{ form.last_name.id_for_label }}">Last name</label>
                         {{ form.last_name }}
                         {% for e in form.last_name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Email</label>
+                        <label class="form-label" for="{{ form.email.id_for_label }}">Email</label>
                         {{ form.email }}
                         {% for e in form.email.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Role</label>
+                        <label class="form-label" for="{{ form.role.id_for_label }}">Role</label>
                         {{ form.role }}
                         {% for e in form.role.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Job title</label>
+                        <label class="form-label" for="{{ form.job_title.id_for_label }}">Job title</label>
                         {{ form.job_title }}
                         {% for e in form.job_title.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
                     </div>
 
                     {% if mode == 'edit' %}
                     <div class="col-md-6">
-                        <label class="form-label">Phone</label>
+                        <label class="form-label" for="{{ form.phone.id_for_label }}">Phone</label>
                         {{ form.phone }}
                         {% for e in form.phone.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
                     </div>
@@ -74,12 +74,12 @@
 
                     {% if mode == 'create' %}
                     <div class="col-md-6">
-                        <label class="form-label">Password</label>
+                        <label class="form-label" for="{{ form.password1.id_for_label }}">Password</label>
                         {{ form.password1 }}
                         {% for e in form.password1.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Confirm password</label>
+                        <label class="form-label" for="{{ form.password2.id_for_label }}">Confirm password</label>
                         {{ form.password2 }}
                         {% for e in form.password2.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
                     </div>

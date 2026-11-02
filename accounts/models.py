@@ -1,5 +1,8 @@
 ﻿from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
+from html import escape
+from urllib.parse import quote
 
 
 class Role(models.TextChoices):
@@ -14,10 +17,10 @@ ROLE_THEMES = {
     Role.ADMIN: {
         'key': 'admin',
         'label': 'Administrator',
-        'primary': '#e11d48',      # rose/crimson
-        'primary_dark': '#9f1239',
-        'accent': '#f59e0b',
-        'gradient': 'linear-gradient(135deg, #e11d48 0%, #f59e0b 100%)',
+        'primary': '#be123c',      # accessible rose/crimson
+        'primary_dark': '#881337',
+        'accent': '#b45309',
+        'gradient': 'linear-gradient(135deg, #be123c 0%, #b45309 100%)',
         'soft': '#fff1f2',
         'icon': 'fa-user-shield',
     },
@@ -26,18 +29,18 @@ ROLE_THEMES = {
         'label': 'Project Manager',
         'primary': '#6d28d9',      # violet/indigo
         'primary_dark': '#4c1d95',
-        'accent': '#2563eb',
-        'gradient': 'linear-gradient(135deg, #6d28d9 0%, #2563eb 100%)',
+        'accent': '#1d4ed8',
+        'gradient': 'linear-gradient(135deg, #6d28d9 0%, #1d4ed8 100%)',
         'soft': '#f5f3ff',
         'icon': 'fa-user-tie',
     },
     Role.MEMBER: {
         'key': 'member',
         'label': 'Team Member',
-        'primary': '#0d9488',      # teal/green
-        'primary_dark': '#0f766e',
-        'accent': '#22c55e',
-        'gradient': 'linear-gradient(135deg, #0d9488 0%, #22c55e 100%)',
+        'primary': '#0f766e',      # accessible teal/green
+        'primary_dark': '#115e59',
+        'accent': '#15803d',
+        'gradient': 'linear-gradient(135deg, #0f766e 0%, #15803d 100%)',
         'soft': '#f0fdfa',
         'icon': 'fa-user-astronaut',
     },
@@ -49,7 +52,7 @@ DEFAULT_THEME = {
     'primary': '#4f46e5',
     'primary_dark': '#3730a3',
     'accent': '#7c3aed',
-    'gradient': 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 60%, #0ea5e9 100%)',
+    'gradient': 'linear-gradient(135deg, #4f46e5 0%, #6d28d9 60%, #0369a1 100%)',
     'soft': '#eef2ff',
     'icon': 'fa-list-check',
 }
@@ -65,6 +68,8 @@ class User(AbstractUser):
     avatar = models.ImageField(upload_to='avatars/', blank=True, null=True)
     color = models.CharField(max_length=7, blank=True, help_text='Personal accent color hex')
     is_demo = models.BooleanField(default=False, editable=False)
+    legal_acceptance_at = models.DateTimeField(null=True, blank=True)
+    legal_acceptance_version = models.CharField(max_length=20, blank=True)
 
     @property
     def theme(self):
@@ -78,18 +83,20 @@ class User(AbstractUser):
 
     @property
     def avatar_url(self):
-        """Uploaded avatar if present, otherwise a colorful generated avatar.
-
-        Uses DiceBear (privacy-safe, deterministic per username) so every
-        member gets a distinct, non-photographic illustrated avatar.
-        """
+        """Uploaded avatar or local initials SVG; no third-party avatar request."""
         if self.avatar:
             return self.avatar.url
-        seed = self.username or self.display_name or 'user'
-        return (
-            'https://api.dicebear.com/9.x/thumbs/svg'
-            f'?seed={seed}&radius=50&backgroundType=gradientLinear'
+        initials = escape(self.initials)
+        background = self.theme['primary']
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">'
+            f'<rect width="96" height="96" rx="48" fill="{background}"/>'
+            '<text x="48" y="55" text-anchor="middle" '
+            'font-family="Arial,sans-serif" font-size="34" font-weight="700" '
+            'fill="#ffffff">'
+            f'{initials}</text></svg>'
         )
+        return 'data:image/svg+xml,' + quote(svg, safe='')
 
     @property
     def display_name(self):
@@ -107,3 +114,35 @@ class User(AbstractUser):
 
     def __str__(self):
         return f'{self.display_name} ({self.get_role_display()})'
+
+
+class PrivacyRequest(models.Model):
+    class Kind(models.TextChoices):
+        ACCESS = 'ACCESS', 'Access my data'
+        CORRECTION = 'CORRECTION', 'Correct my data'
+        ERASURE = 'ERASURE', 'Delete my data'
+        COMPLAINT = 'COMPLAINT', 'Privacy complaint'
+        OTHER = 'OTHER', 'Other privacy request'
+
+    class Status(models.TextChoices):
+        OPEN = 'OPEN', 'Open'
+        REVIEW = 'REVIEW', 'In review'
+        RESOLVED = 'RESOLVED', 'Resolved'
+
+    user = models.ForeignKey(
+        'accounts.User', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='privacy_requests',
+    )
+    name = models.CharField(max_length=120)
+    email = models.EmailField()
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    details = models.TextField(max_length=4000)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.get_kind_display()} from {self.email}'

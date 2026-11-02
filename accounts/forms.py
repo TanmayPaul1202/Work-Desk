@@ -1,17 +1,24 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.utils import timezone
 
-from .models import Role, User
+from .models import PrivacyRequest, Role, User
 
 
 BASE_INPUT = 'form-control form-control-lg'
+LEGAL_POLICY_VERSION = '2026-11-02'
 
 
 class SignUpForm(UserCreationForm):
-    first_name = forms.CharField(max_length=30, required=True)
-    last_name = forms.CharField(max_length=30, required=True)
-    email = forms.EmailField(required=True)
-    job_title = forms.CharField(max_length=80, required=False)
+    first_name = forms.CharField(max_length=30, required=True, label='First name')
+    last_name = forms.CharField(max_length=30, required=True, label='Last name')
+    email = forms.EmailField(required=True, label='Email address')
+    job_title = forms.CharField(max_length=80, required=False, label='Job title')
+    accept_legal = forms.BooleanField(
+        required=True,
+        label='I agree to the Terms of Service and confirm I have read the Privacy Policy.',
+        error_messages={'required': 'You must accept the Terms and acknowledge the Privacy Policy to create an account.'},
+    )
 
     class Meta:
         model = User
@@ -22,7 +29,10 @@ class SignUpForm(UserCreationForm):
         super().__init__(*args, **kwargs)
         for name, field in self.fields.items():
             field.widget.attrs.update({'class': BASE_INPUT})
-            field.widget.attrs.setdefault('placeholder', field.label)
+            field.widget.attrs.setdefault('placeholder', field.label or name.replace('_', ' ').title())
+        self.fields['accept_legal'].widget.attrs.update({'class': 'form-check-input'})
+        self.fields['password1'].widget.attrs['autocomplete'] = 'new-password'
+        self.fields['password2'].widget.attrs['autocomplete'] = 'new-password'
 
     def clean_email(self):
         email = self.cleaned_data['email']
@@ -39,6 +49,8 @@ class SignUpForm(UserCreationForm):
         # a role supplied in POST data.
         user.role = Role.MEMBER
         user.job_title = self.cleaned_data.get('job_title', '')
+        user.legal_acceptance_at = timezone.now()
+        user.legal_acceptance_version = LEGAL_POLICY_VERSION
         if commit:
             user.save()
         return user
@@ -76,6 +88,8 @@ class AdminUserCreateForm(UserCreationForm):
         user.last_name = self.cleaned_data['last_name']
         user.role = self.cleaned_data['role']
         user.job_title = self.cleaned_data.get('job_title', '')
+        user.is_staff = user.role == Role.ADMIN
+        user.is_superuser = user.role == Role.ADMIN
         if commit:
             user.save()
         return user
@@ -97,6 +111,14 @@ class AdminUserEditForm(forms.ModelForm):
             'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.is_staff = user.role == Role.ADMIN
+        user.is_superuser = user.role == Role.ADMIN
+        if commit:
+            user.save()
+        return user
+
     def clean_email(self):
         email = self.cleaned_data['email']
         qs = User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk)
@@ -108,10 +130,33 @@ class AdminUserEditForm(forms.ModelForm):
 class LoginForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['role'] = forms.ChoiceField(
+            label='Sign in as',
+            choices=(('', 'Choose your role'), *Role.choices),
+            required=True,
+            widget=forms.Select(attrs={'class': 'form-select form-select-lg'}),
+        )
         self.fields['username'].widget.attrs.update(
             {'class': BASE_INPUT, 'placeholder': 'Username'})
         self.fields['password'].widget.attrs.update(
-            {'class': BASE_INPUT, 'placeholder': 'Password'})
+            {'class': BASE_INPUT, 'placeholder': 'Password', 'autocomplete': 'current-password'})
+
+    def clean_username(self):
+        """Accept either the account username or its email address."""
+        identifier = self.cleaned_data.get('username', '').strip()
+        if '@' in identifier:
+            user = User.objects.filter(email__iexact=identifier).only('username').first()
+            if user:
+                return user.username
+        return identifier
+
+    def clean(self):
+        cleaned_data = super().clean()
+        user = self.get_user()
+        selected_role = cleaned_data.get('role')
+        if user and selected_role and user.role != selected_role:
+            self.add_error(None, 'The selected role does not match this account. Check your details and try again.')
+        return cleaned_data
 
 
 class ProfileForm(forms.ModelForm):
@@ -127,3 +172,35 @@ class ProfileForm(forms.ModelForm):
             'bio': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'color': forms.TextInput(attrs={'type': 'color', 'class': 'form-control form-control-color'}),
         }
+
+
+class PrivacyRequestForm(forms.ModelForm):
+    consent = forms.BooleanField(
+        required=True,
+        label='I agree that WorkDesk may use the details I submit to review and respond to this privacy request.',
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+    )
+
+    class Meta:
+        model = PrivacyRequest
+        fields = ('name', 'email', 'kind', 'details')
+        widgets = {
+            'name': forms.TextInput(attrs={'class': 'form-control', 'autocomplete': 'name'}),
+            'email': forms.EmailInput(attrs={'class': 'form-control', 'autocomplete': 'email'}),
+            'kind': forms.Select(attrs={'class': 'form-select'}),
+            'details': forms.Textarea(attrs={'class': 'form-control', 'rows': 5, 'maxlength': 4000}),
+        }
+
+    def clean_details(self):
+        details = self.cleaned_data['details'].strip()
+        if len(details) < 10:
+            raise forms.ValidationError('Please include enough detail for us to understand your request.')
+        return details
+
+
+class PolicyAcceptanceForm(forms.Form):
+    accept_legal = forms.BooleanField(
+        required=True,
+        label='I agree to the Terms of Service and confirm I have read the Privacy Policy.',
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+    )

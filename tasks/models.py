@@ -125,28 +125,28 @@ class Task(models.Model):
         return {'LOW': 1, 'MEDIUM': 2, 'HIGH': 3, 'URGENT': 4}.get(self.priority, 2)
 
     PRIORITY_META = {
-        'LOW': {'color': '#22c55e', 'icon': 'fa-arrow-down'},
-        'MEDIUM': {'color': '#0ea5e9', 'icon': 'fa-equals'},
-        'HIGH': {'color': '#f59e0b', 'icon': 'fa-arrow-up'},
-        'URGENT': {'color': '#e11d48', 'icon': 'fa-fire'},
+        'LOW': {'color': '#15803d', 'icon': 'fa-arrow-down'},
+        'MEDIUM': {'color': '#0369a1', 'icon': 'fa-equals'},
+        'HIGH': {'color': '#a16207', 'icon': 'fa-arrow-up'},
+        'URGENT': {'color': '#be123c', 'icon': 'fa-fire'},
     }
 
     CATEGORY_META = {
         'Frontend': {'color': '#6d28d9', 'icon': 'fa-palette'},
-        'Backend': {'color': '#0ea5e9', 'icon': 'fa-server'},
-        'Database': {'color': '#0d9488', 'icon': 'fa-database'},
-        'Design': {'color': '#ec4899', 'icon': 'fa-pen-nib'},
-        'Testing': {'color': '#f59e0b', 'icon': 'fa-vial'},
-        'DevOps': {'color': '#64748b', 'icon': 'fa-gears'},
-        'Docs': {'color': '#0891b2', 'icon': 'fa-book'},
+        'Backend': {'color': '#0369a1', 'icon': 'fa-server'},
+        'Database': {'color': '#0f766e', 'icon': 'fa-database'},
+        'Design': {'color': '#be185d', 'icon': 'fa-pen-nib'},
+        'Testing': {'color': '#a16207', 'icon': 'fa-vial'},
+        'DevOps': {'color': '#475569', 'icon': 'fa-gears'},
+        'Docs': {'color': '#0e7490', 'icon': 'fa-book'},
         'General': {'color': '#475569', 'icon': 'fa-thumbtack'},
     }
 
     STATUS_META = {
-        'TODO': {'color': '#64748b', 'icon': 'fa-list-check'},
-        'IN_PROGRESS': {'color': '#2563eb', 'icon': 'fa-spinner'},
-        'REVIEW': {'color': '#f59e0b', 'icon': 'fa-magnifying-glass'},
-        'DONE': {'color': '#22c55e', 'icon': 'fa-circle-check'},
+        'TODO': {'color': '#475569', 'icon': 'fa-list-check'},
+        'IN_PROGRESS': {'color': '#1d4ed8', 'icon': 'fa-spinner'},
+        'REVIEW': {'color': '#92400e', 'icon': 'fa-magnifying-glass'},
+        'DONE': {'color': '#15803d', 'icon': 'fa-circle-check'},
     }
 
     @property

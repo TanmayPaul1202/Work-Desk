@@ -11,7 +11,8 @@
         <p class="text-muted mb-0">Full control across all users, projects and tasks.</p>
     </div>
     <div class="d-flex gap-2">
-        <a href="/django-admin/" target="_blank" class="btn btn-ghost"><i class="fa-solid fa-toolbox me-1"></i> Django Admin</a>
+        <a href="{% url 'accounts:user_list' %}" class="btn btn-ghost"><i class="fa-solid fa-users-gear me-1"></i> Manage Users</a>
+        <a href="https://supabase.com/dashboard/project/nghvlibauxjdqawddlvd/editor?schema=public&amp;table=accounts_user" target="_blank" rel="noopener noreferrer" class="btn btn-ghost"><i class="fa-solid fa-database me-1"></i> Open Supabase User Table</a>
         <a href="{% url 'tasks:project_create' %}" class="btn btn-brand"><i class="fa-solid fa-folder-plus me-1"></i> New Project</a>
     </div>
 </div>
@@ -54,14 +55,14 @@
     <!-- Recent users -->
     <div class="col-lg-7">
         <div class="section-card h-100">
-            <div class="card-head"><h5><i class="fa-solid fa-user-plus icon-tile bg-gradient-primary"></i> Recent Users</h5><a href="/django-admin/accounts/user/" target="_blank" class="btn btn-sm btn-soft">Manage</a></div>
+            <div class="card-head"><h5><i class="fa-solid fa-user-plus icon-tile bg-gradient-primary"></i> Recent Users</h5><a href="https://supabase.com/dashboard/project/nghvlibauxjdqawddlvd/editor?schema=public&amp;table=accounts_user" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-soft">Manage Users in Supabase</a></div>
             <div class="table-responsive">
                 <table class="table align-middle mb-0">
                     <thead class="text-muted small text-uppercase"><tr><th class="ps-4">User</th><th>Role</th><th>Email</th><th class="pe-4">Joined</th></tr></thead>
                     <tbody>
                         {% for u in users %}
                         <tr>
-                            <td class="ps-4"><div class="d-flex align-items-center gap-2"><img src="{{ u.avatar_url }}" class="avatar avatar-sm"><span class="fw-semibold">{{ u.display_name }}</span></div></td>
+                            <td class="ps-4"><div class="d-flex align-items-center gap-2"><img src="{{ u.avatar_url }}" alt="" class="avatar avatar-sm"><span class="fw-semibold">{{ u.display_name }}</span></div></td>
                             <td><span class="chip soft-chip">{{ u.get_role_display }}</span></td>
                             <td class="text-muted small">{{ u.email|default:"—" }}</td>
                             <td class="pe-4 text-muted small">{{ u.date_joined|date:"M d, Y" }}</td>
@@ -70,6 +71,7 @@
                     </tbody>
                 </table>
             </div>
+            <p class="text-muted small px-4 pb-3 mb-0">WorkDesk accounts are stored in Supabase’s <code>public.accounts_user</code> table.</p>
         </div>
     </div>
 

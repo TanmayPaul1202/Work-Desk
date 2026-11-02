@@ -1,0 +1,12 @@
+{% extends 'legal/base_legal.html' %}
+{% block legal_title %}Refund Policy — WorkDesk{% endblock %}
+{% block legal_heading %}Refund Policy{% endblock %}
+{% block legal_content %}
+<p class="legal-lead">WorkDesk currently does not accept payments or offer subscriptions, paid plans, or in-app purchases.</p>
+<h2>Current service</h2>
+<p>Because no payment is collected through this application, there are currently no WorkDesk charges to refund. This page does not limit any rights you may have under applicable consumer law.</p>
+<h2>If payment features are introduced</h2>
+<p>Before accepting payment, the operator must publish the applicable price, billing and cancellation terms, refund eligibility, timelines, and a working support contact. This policy will be updated at that time.</p>
+<h2>Contact</h2>
+<p>For a billing concern or privacy request, use the <a href="{% url 'accounts:privacy_request' %}">contact form</a>. The operator should add a staffed business contact channel before offering any paid service.</p>
+{% endblock %}

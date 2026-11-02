@@ -51,19 +51,19 @@
 <div class="section-card p-3 mb-4">
     <form method="get" class="row g-2 align-items-end">
         <div class="col-md-5">
-            <label class="form-label"><i class="fa-solid fa-magnifying-glass me-1"></i>Search</label>
-            <input type="search" name="q" value="{{ filters.q }}" class="form-control" placeholder="Search name, username or email…">
+            <label class="form-label" for="user-search"><i class="fa-solid fa-magnifying-glass me-1"></i>Search</label>
+            <input id="user-search" type="search" name="q" value="{{ filters.q }}" class="form-control" placeholder="Search name, username or email…">
         </div>
         <div class="col-6 col-md-3">
-            <label class="form-label">Role</label>
-            <select name="role" class="form-select">
+            <label class="form-label" for="user-role">Role</label>
+            <select id="user-role" name="role" class="form-select">
                 <option value="">All roles</option>
                 {% for v, l in roles %}<option value="{{ v }}" {% if filters.role == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
             </select>
         </div>
         <div class="col-6 col-md-2">
-            <label class="form-label">Status</label>
-            <select name="status" class="form-select">
+            <label class="form-label" for="user-status">Status</label>
+            <select id="user-status" name="status" class="form-select">
                 <option value="">All</option>
                 <option value="active" {% if filters.status == 'active' %}selected{% endif %}>Active</option>
                 <option value="inactive" {% if filters.status == 'inactive' %}selected{% endif %}>Inactive</option>
@@ -94,7 +94,7 @@
                 <tr>
                     <td class="ps-4">
                         <div class="d-flex align-items-center gap-2">
-                            <img src="{{ u.avatar_url }}" class="avatar avatar-md" alt="{{ u.display_name }}">
+                            <img src="{{ u.avatar_url }}" class="avatar avatar-md" alt="">
                             <div>
                                 <div class="fw-semibold">{{ u.display_name }}{% if u == request.user %} <span class="badge text-bg-light">You</span>{% endif %}</div>
                                 <small class="text-muted">@{{ u.username }}{% if u.job_title %} · {{ u.job_title }}{% endif %}</small>
@@ -123,18 +123,18 @@
                     </td>
                     <td class="text-end pe-4">
                         <div class="d-inline-flex gap-1">
-                            <a href="{% url 'accounts:user_edit' u.pk %}" class="btn btn-sm btn-ghost" title="Edit"><i class="fa-solid fa-pen"></i></a>
+                            <a href="{% url 'accounts:user_edit' u.pk %}" class="btn btn-sm btn-ghost" aria-label="Edit {{ u.display_name }}"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                             {% if u != request.user %}
                             <form method="post" action="{% url 'accounts:user_toggle_active' u.pk %}" class="d-inline">
                                 {% csrf_token %}
-                                <button class="btn btn-sm btn-ghost" title="{% if u.is_active %}Deactivate{% else %}Activate{% endif %}">
+                                <button class="btn btn-sm btn-ghost" aria-label="{% if u.is_active %}Deactivate{% else %}Activate{% endif %} {{ u.display_name }}">
                                     <i class="fa-solid {% if u.is_active %}fa-user-slash text-warning{% else %}fa-user-check text-success{% endif %}"></i>
                                 </button>
                             </form>
                             <form method="post" action="{% url 'accounts:user_delete' u.pk %}" class="d-inline"
                                   onsubmit="return confirm('Delete {{ u.display_name|escapejs }}? This cannot be undone.');">
                                 {% csrf_token %}
-                                <button class="btn btn-sm btn-ghost text-danger" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                                <button class="btn btn-sm btn-ghost text-danger" aria-label="Delete {{ u.display_name }}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                             </form>
                             {% endif %}
                         </div>
@@ -147,5 +147,20 @@
         </table>
     </div>
 </div>
-<p class="text-muted small mt-3"><i class="fa-solid fa-users me-1"></i>{{ users|length }} user{{ users|length|pluralize }} shown</p>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+    <p class="text-muted small mb-0"><i class="fa-solid fa-users me-1"></i>Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }} matching users</p>
+    {% if page_obj.has_other_pages %}
+    <nav aria-label="User list pages">
+        <ul class="pagination pagination-sm mb-0">
+            {% if page_obj.has_previous %}
+            <li class="page-item"><a class="page-link" href="?q={{ filters.q|urlencode }}&amp;role={{ filters.role|urlencode }}&amp;status={{ filters.status|urlencode }}&amp;page={{ page_obj.previous_page_number }}">Previous</a></li>
+            {% else %}<li class="page-item disabled"><span class="page-link">Previous</span></li>{% endif %}
+            <li class="page-item disabled"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+            {% if page_obj.has_next %}
+            <li class="page-item"><a class="page-link" href="?q={{ filters.q|urlencode }}&amp;role={{ filters.role|urlencode }}&amp;status={{ filters.status|urlencode }}&amp;page={{ page_obj.next_page_number }}">Next</a></li>
+            {% else %}<li class="page-item disabled"><span class="page-link">Next</span></li>{% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
 {% endblock %}
