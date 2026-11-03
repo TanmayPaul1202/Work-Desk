@@ -4,6 +4,7 @@ Django settings for the WorkDesk project.
 
 import os
 import re
+import secrets
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -17,18 +18,36 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # variables take precedence because load_dotenv does not override by default.
 load_dotenv(BASE_DIR / '.env', override=False)
 
-# DEBUG and the secret key are set from the environment below.
-DEBUG = os.environ.get('DJANGO_DEBUG', 'true').strip().lower() in {'1', 'true', 'yes', 'on'}
+def _env_bool(name, default=False):
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    value = value.strip().lower()
+    if value in {'1', 'true', 'yes', 'on'}:
+        return True
+    if value in {'0', 'false', 'no', 'off', ''}:
+        return False
+    raise ImproperlyConfigured(f'{name} must be a boolean value.')
 
+
+DEBUG = _env_bool('DJANGO_DEBUG', default=False)
+
+_default_hosts = 'localhost,127.0.0.1,[::1]' if DEBUG else ''
 ALLOWED_HOSTS = [host.strip() for host in os.environ.get(
-    'DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]'
+    'DJANGO_ALLOWED_HOSTS', _default_hosts
 ).split(',') if host.strip()]
+if not DEBUG and (not ALLOWED_HOSTS or any(
+    not host or '*' in host or host.startswith('.') for host in ALLOWED_HOSTS
+)):
+    raise ImproperlyConfigured('DJANGO_ALLOWED_HOSTS must list exact production hostnames.')
 
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '').strip()
 if not SECRET_KEY:
     if not DEBUG:
         raise ImproperlyConfigured('DJANGO_SECRET_KEY must be set when DEBUG is disabled.')
-    SECRET_KEY = 'django-insecure-local-development-only-change-me'
+    SECRET_KEY = secrets.token_urlsafe(64)
+elif not DEBUG and (len(SECRET_KEY) < 50 or len(set(SECRET_KEY)) < 16):
+    raise ImproperlyConfigured('DJANGO_SECRET_KEY must be a unique random value of at least 50 characters in production.')
 
 # Application definition
 INSTALLED_APPS = [
@@ -52,6 +71,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'accounts.middleware.PrivateResponseMiddleware',
     'accounts.middleware.LegalAcceptanceMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -96,9 +116,14 @@ if DATABASE_URL:
         conn_health_checks=True,
     )
     if DATABASES['default']['ENGINE'] == 'django.db.backends.postgresql':
-        # Preserve an explicit stronger sslmode from the URL; otherwise require
-        # TLS for managed PostgreSQL services such as Supabase.
-        DATABASES['default'].setdefault('OPTIONS', {}).setdefault('sslmode', 'require')
+        # Require encrypted connections; reject an explicit downgrade in prod.
+        db_sslmode = DATABASES['default'].get('OPTIONS', {}).get('sslmode', '')
+        if not DEBUG and db_sslmode and db_sslmode not in {'require', 'verify-ca', 'verify-full'}:
+            raise ImproperlyConfigured('Production PostgreSQL DATABASE_URL must use a verifying SSL mode.')
+        if not DEBUG and not db_sslmode:
+            DATABASES['default'].setdefault('OPTIONS', {})['sslmode'] = 'require'
+        else:
+            DATABASES['default'].setdefault('OPTIONS', {}).setdefault('sslmode', 'require')
 else:
     DATABASES['default'].update({
         'ENGINE': os.environ.get('DB_ENGINE', _sqlite_database['ENGINE']),
@@ -110,6 +135,12 @@ else:
     })
     if os.environ.get('DB_SSLMODE'):
         DATABASES['default'].setdefault('OPTIONS', {})['sslmode'] = os.environ['DB_SSLMODE']
+    if DATABASES['default']['ENGINE'] == 'django.db.backends.postgresql':
+        db_sslmode = DATABASES['default'].get('OPTIONS', {}).get('sslmode', '')
+        if not DEBUG and db_sslmode and db_sslmode not in {'require', 'verify-ca', 'verify-full'}:
+            raise ImproperlyConfigured('Production PostgreSQL settings must use a verifying SSL mode.')
+        if not DEBUG and not db_sslmode:
+            DATABASES['default'].setdefault('OPTIONS', {})['sslmode'] = 'require'
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
@@ -143,19 +174,31 @@ if not DEBUG:
             'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
         },
     }
-    SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL_REDIRECT', 'true').lower() in {'1', 'true', 'yes', 'on'}
+    SECURE_SSL_REDIRECT = _env_bool('DJANGO_SECURE_SSL_REDIRECT', default=True)
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
-    SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '0'))
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('DJANGO_HSTS_INCLUDE_SUBDOMAINS', 'false').lower() in {'1', 'true', 'yes', 'on'}
-    SECURE_HSTS_PRELOAD = os.environ.get('DJANGO_HSTS_PRELOAD', 'false').lower() in {'1', 'true', 'yes', 'on'}
+    SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '31536000'))
+    if SECURE_HSTS_SECONDS < 0:
+        raise ImproperlyConfigured('DJANGO_HSTS_SECONDS cannot be negative.')
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool('DJANGO_HSTS_INCLUDE_SUBDOMAINS')
+    SECURE_HSTS_PRELOAD = _env_bool('DJANGO_HSTS_PRELOAD')
     CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.environ.get(
         'DJANGO_CSRF_TRUSTED_ORIGINS', ''
     ).split(',') if origin.strip()]
-    if os.environ.get('DJANGO_BEHIND_TLS_PROXY', 'false').lower() in {'1', 'true', 'yes', 'on'}:
+    for origin in CSRF_TRUSTED_ORIGINS:
+        parsed_origin = urlparse(origin)
+        if (parsed_origin.scheme != 'https' or not parsed_origin.netloc
+                or parsed_origin.username or parsed_origin.password or parsed_origin.path
+                or parsed_origin.query or parsed_origin.fragment):
+            raise ImproperlyConfigured('Production CSRF trusted origins must be HTTPS origins without paths.')
+    if _env_bool('DJANGO_BEHIND_TLS_PROXY'):
         SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
 
 EMAIL_BACKEND = os.environ.get('DJANGO_EMAIL_BACKEND', '').strip() or (
     'django.core.mail.backends.console.EmailBackend'
@@ -165,13 +208,24 @@ EMAIL_HOST = os.environ.get('DJANGO_EMAIL_HOST', '')
 EMAIL_PORT = int(os.environ.get('DJANGO_EMAIL_PORT', '587'))
 EMAIL_HOST_USER = os.environ.get('DJANGO_EMAIL_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('DJANGO_EMAIL_PASSWORD', '')
-EMAIL_USE_TLS = os.environ.get('DJANGO_EMAIL_USE_TLS', 'true').lower() in {'1', 'true', 'yes', 'on'}
+EMAIL_USE_TLS = _env_bool('DJANGO_EMAIL_USE_TLS', default=True)
 DEFAULT_FROM_EMAIL = os.environ.get('DJANGO_DEFAULT_FROM_EMAIL', 'WorkDesk <noreply@localhost>')
 CONTACT_EMAIL = os.environ.get('DJANGO_CONTACT_EMAIL', '').strip()
 PUBLIC_BASE_URL = os.environ.get('DJANGO_PUBLIC_BASE_URL', '').strip().rstrip('/')
 GA4_MEASUREMENT_ID = os.environ.get('GA4_MEASUREMENT_ID', '').strip()
 GOOGLE_SITE_VERIFICATION = os.environ.get('GOOGLE_SITE_VERIFICATION', '').strip()
 SUPABASE_DASHBOARD_URL = os.environ.get('SUPABASE_DASHBOARD_URL', '').strip()
+GOOGLE_PLAY_STORE_URL = os.environ.get('GOOGLE_PLAY_STORE_URL', '').strip()
+APPLE_APP_STORE_URL = os.environ.get('APPLE_APP_STORE_URL', '').strip()
+for store_url, allowed_host, setting_name in (
+    (GOOGLE_PLAY_STORE_URL, 'play.google.com', 'GOOGLE_PLAY_STORE_URL'),
+    (APPLE_APP_STORE_URL, 'apps.apple.com', 'APPLE_APP_STORE_URL'),
+):
+    parsed_store_url = urlparse(store_url)
+    if store_url and (parsed_store_url.scheme != 'https'
+                      or parsed_store_url.hostname != allowed_host
+                      or parsed_store_url.username or parsed_store_url.password):
+        raise ImproperlyConfigured(f'{setting_name} must be a valid HTTPS listing URL on {allowed_host}.')
 if PUBLIC_BASE_URL:
     _public_url = urlparse(PUBLIC_BASE_URL)
     if (_public_url.scheme not in {'https', 'http'} or not _public_url.netloc
@@ -186,6 +240,12 @@ SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
 X_FRAME_OPTIONS = 'DENY'
 SECURE_CONTENT_TYPE_NOSNIFF = True
+
+if SUPABASE_DASHBOARD_URL:
+    _dashboard_url = urlparse(SUPABASE_DASHBOARD_URL)
+    if (_dashboard_url.scheme != 'https' or not _dashboard_url.netloc
+            or _dashboard_url.username or _dashboard_url.password):
+        raise ImproperlyConfigured('SUPABASE_DASHBOARD_URL must be a credential-free HTTPS URL.')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

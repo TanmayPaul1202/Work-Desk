@@ -21,9 +21,26 @@ from tasks.models import Task
 from .forms import (AdminUserCreateForm, AdminUserEditForm, ContactForm, LoginForm,
                     LEGAL_POLICY_VERSION, PolicyAcceptanceForm,
                     PrivacyRequestForm, ProfileForm, SignUpForm)
-from .models import ContactRateLimit, PrivacyRequest, Role, User
+from .models import ContactRateLimit, PrivacyRequest, RateLimitAttempt, Role, User
 
 logger = logging.getLogger(__name__)
+
+
+def _record_limited_request(request, scope, *, limit, window):
+    """Record an IP-scoped request using only a keyed digest, never the IP."""
+    ip = request.META.get('REMOTE_ADDR', 'unknown')
+    digest = salted_hmac(f'public-request-{scope}', ip, secret=settings.SECRET_KEY,
+                         algorithm='sha256').hexdigest()
+    now = timezone.now()
+    cutoff = now - window
+    RateLimitAttempt.objects.filter(created_at__lt=now - timedelta(hours=1)).delete()
+    recent = RateLimitAttempt.objects.filter(
+        scope=scope, ip_digest=digest, created_at__gte=cutoff,
+    ).count()
+    if recent >= limit:
+        return False
+    RateLimitAttempt.objects.create(scope=scope, ip_digest=digest)
+    return True
 
 
 def home(request):
@@ -104,6 +121,12 @@ def privacy_request(request):
             'email': request.user.email,
         }
     if request.method == 'POST':
+        if not _record_limited_request(
+            request, 'privacy', limit=5, window=timedelta(hours=1),
+        ):
+            messages.error(request, 'Too many requests were submitted. Please try again later.')
+            form = PrivacyRequestForm(request.POST)
+            return render(request, 'legal/privacy_request.html', {'form': form}, status=429)
         form = PrivacyRequestForm(request.POST)
         if form.is_valid():
             item = form.save(commit=False)
@@ -137,6 +160,42 @@ class AppLoginView(LoginView):
     template_name = 'accounts/login.html'
     authentication_form = LoginForm
     redirect_authenticated_user = True
+    LOGIN_WINDOW = timedelta(minutes=15)
+    LOGIN_LIMIT = 10
+
+    def _ip_digest(self):
+        ip = self.request.META.get('REMOTE_ADDR', 'unknown')
+        return salted_hmac('login-rate-limit', ip, secret=settings.SECRET_KEY,
+                           algorithm='sha256').hexdigest()
+
+    def post(self, request, *args, **kwargs):
+        self._rate_limit_digest = self._ip_digest()
+        cutoff = timezone.now() - self.LOGIN_WINDOW
+        RateLimitAttempt.objects.filter(created_at__lt=timezone.now() - timedelta(hours=1)).delete()
+        if RateLimitAttempt.objects.filter(
+            scope='login', ip_digest=self._rate_limit_digest, created_at__gte=cutoff
+        ).count() >= self.LOGIN_LIMIT:
+            self._rate_blocked = True
+            messages.error(request, 'Too many sign-in attempts. Please wait 15 minutes and try again.')
+            return self.form_invalid(self.get_form())
+        return super().post(request, *args, **kwargs)
+
+    def form_invalid(self, form):
+        # Count failed credential checks, not merely missing/invalid form fields.
+        if (not getattr(self, '_rate_blocked', False) and form.is_bound
+                and form.cleaned_data.get('username')
+                and form.cleaned_data.get('password') and form.get_user() is None):
+            digest = getattr(self, '_rate_limit_digest', self._ip_digest())
+            cutoff = timezone.now() - self.LOGIN_WINDOW
+            RateLimitAttempt.objects.filter(scope='login', ip_digest=digest,
+                                            created_at__lt=cutoff).delete()
+            RateLimitAttempt.objects.create(scope='login', ip_digest=digest)
+        return super().form_invalid(form)
+
+    def form_valid(self, form):
+        digest = getattr(self, '_rate_limit_digest', self._ip_digest())
+        RateLimitAttempt.objects.filter(scope='login', ip_digest=digest).delete()
+        return super().form_valid(form)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -157,6 +216,12 @@ def signup(request):
     if request.user.is_authenticated:
         return redirect('dashboard:home')
     if request.method == 'POST':
+        if not _record_limited_request(
+            request, 'signup', limit=10, window=timedelta(hours=1),
+        ):
+            messages.error(request, 'Too many account attempts. Please try again later.')
+            form = SignUpForm(request.POST)
+            return render(request, 'accounts/signup.html', {'form': form}, status=429)
         form = SignUpForm(request.POST)
         if form.is_valid():
             try:

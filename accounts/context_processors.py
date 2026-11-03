@@ -20,4 +20,6 @@ def seo_context(request):
         'google_site_verification': settings.GOOGLE_SITE_VERIFICATION,
         'ga4_measurement_id': settings.GA4_MEASUREMENT_ID,
         'supabase_dashboard_url': getattr(settings, 'SUPABASE_DASHBOARD_URL', ''),
+        'google_play_store_url': settings.GOOGLE_PLAY_STORE_URL,
+        'apple_app_store_url': settings.APPLE_APP_STORE_URL,
     }

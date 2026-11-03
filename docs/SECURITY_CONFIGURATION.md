@@ -3,16 +3,19 @@
 The project reads settings from process environment variables and loads an
 optional `.env` file from the repository root with `python-dotenv`. Existing
 process environment variables take precedence. `.env.example` is a reference
-for local configuration and contains no credentials; `.env` is ignored by Git.
+and contains no credentials; `.env` is ignored by Git. Debug defaults off, and
+production refuses to start without a 50-character secret and exact host list.
 
 ## Local development
 
-The defaults enable Django debug mode, use SQLite, and accept requests for
-`localhost`, `127.0.0.1`, and `[::1]`. A development-only secret fallback is
-used when `DJANGO_SECRET_KEY` is unset. To set a local key in PowerShell:
+For local development, explicitly enable Django debug mode, use SQLite, and
+accept requests only for `localhost`, `127.0.0.1`, and `[::1]`. Generate a
+local random key in PowerShell:
 
 ```powershell
-$env:DJANGO_SECRET_KEY = 'replace-with-a-local-random-value'
+$env:DJANGO_DEBUG = 'true'
+$env:DJANGO_SECRET_KEY = (python -c "import secrets; print(secrets.token_urlsafe(64))")
+$env:DJANGO_ALLOWED_HOSTS = 'localhost,127.0.0.1,[::1]'
 python manage.py runserver
 ```
 
@@ -24,8 +27,9 @@ Set `DJANGO_DEBUG=false`, `DJANGO_SECRET_KEY`, and a comma-separated
 `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT` variables.
 HTTPS redirection and secure
 session/CSRF cookies are enabled by default outside debug mode. Set
-`DJANGO_CSRF_TRUSTED_ORIGINS` to comma-separated HTTPS origins. HSTS is
-disabled until `DJANGO_HSTS_SECONDS` is explicitly set to a suitable value.
+`DJANGO_CSRF_TRUSTED_ORIGINS` to comma-separated HTTPS origins. HSTS defaults
+to one year; enable subdomains only after verifying every subdomain supports
+HTTPS.
 Set `DJANGO_PUBLIC_BASE_URL` to the canonical HTTPS origin (for example,
 `https://your-verified-domain.example`) so canonical links and the sitemap use
 the intended host. Do not use the example value as a real deployment domain.
@@ -61,16 +65,28 @@ private storage and include it in backups.
 
 For Supabase, copy the connection URI from **Dashboard > Connect > Session
 pooler**, replace the password locally, URL-encode reserved password
-characters, and place it in `DATABASE_URL`. Add `?sslmode=require` unless an
-explicit stronger SSL mode is already present. Keep the DB on a private
+characters, and place it in `DATABASE_URL`. Add `?sslmode=require` or a
+certificate-verifying stronger SSL mode. Production rejects `sslmode=disable`,
+`allow`, or `prefer`. Keep the DB on a private
 network and install dependencies from `requirements-production.txt`.
 
 `/healthz/` runs a minimal `SELECT 1` against the active database and returns
 only `ok` or `unavailable`, without exposing connection details. Demo records
-are tagged and the seed command is idempotent; `python manage.py seed_demo
---reset` removes only tagged demo rows and their attached files.
+are tagged and the seed command is idempotent; `python manage.py seed_demo --reset`
+removes only tagged demo rows and their attached files. The command is
+disabled when `DJANGO_DEBUG=false` because its demo accounts use public sample
+passwords.
 
-Attachments are limited to 10 MiB and an extension allowlist; common binary
+Failed sign-ins are limited to 10 per IP over 15 minutes; signup attempts are
+limited to 10 per hour and privacy requests to 5 per hour. Contact form attempts
+have a separate database-backed limit. These counters store only keyed one-way
+IP digests. No CORS allowlist is configured, so browser API access is
+same-origin. A Content Security Policy is enabled; existing templates still
+need inline scripts and styles, so the current policy permits inline content.
+Continue escaping every user-controlled value and avoid adding raw HTML output.
+
+Apply migration `accounts.0005_ratelimitattempt` before deployment. Attachments are
+limited to 10 MiB and an extension allowlist; common binary
 formats receive basic signature checks. This is not malware scanning. Keep
 uploaded files private, use a storage service with access controls, and add
 malware scanning if uploads will be accepted from untrusted public users.

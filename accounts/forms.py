@@ -1,5 +1,7 @@
 from django import forms
+from django.conf import settings
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.core.validators import RegexValidator
 from django.utils import timezone
 
 from .models import PrivacyRequest, Role, User
@@ -154,12 +156,20 @@ class LoginForm(AuthenticationForm):
         cleaned_data = super().clean()
         user = self.get_user()
         selected_role = cleaned_data.get('role')
+        if user and user.is_demo and not settings.DEBUG:
+            self.user_cache = None
+            self.add_error(None, 'Invalid username or password.')
+            return cleaned_data
         if user and selected_role and user.role != selected_role:
             self.add_error(None, 'The selected role does not match this account. Check your details and try again.')
         return cleaned_data
 
 
 class ProfileForm(forms.ModelForm):
+    bio = forms.CharField(required=False, max_length=4000, widget=forms.Textarea(
+        attrs={'class': 'form-control', 'rows': 3}
+    ))
+
     class Meta:
         model = User
         fields = ('first_name', 'last_name', 'email', 'job_title', 'phone', 'bio', 'avatar', 'color')
@@ -172,6 +182,12 @@ class ProfileForm(forms.ModelForm):
             'bio': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'color': forms.TextInput(attrs={'type': 'color', 'class': 'form-control form-control-color'}),
         }
+
+    def clean_color(self):
+        color = self.cleaned_data.get('color', '')
+        if color:
+            RegexValidator(regex=r'^#[0-9A-Fa-f]{6}$', message='Enter a valid six-digit hex color.')(color)
+        return color
 
 
 class PrivacyRequestForm(forms.ModelForm):

@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "WorkDesk",
+  "short_name": "WorkDesk",
+  "description": "Projects, tasks, and team progress in one clear workspace.",
+  "start_url": "/app/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f7f5",
+  "theme_color": "#142a26",
+  "icons": [
+    { "src": "/static/img/workdesk-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/img/workdesk-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/static/img/workdesk-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

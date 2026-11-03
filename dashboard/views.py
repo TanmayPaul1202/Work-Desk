@@ -22,6 +22,12 @@ DARK = '#0f172a'
 GRAY = '#cbd5e1'
 DONUT_PALETTE = [BLUE, YELLOW, '#94a3b8', DARK, '#7aa2ff', '#eab308', '#38bdf8']
 
+
+def _script_json(value):
+    """Serialize JSON safely inside a script element, including user strings."""
+    return (json.dumps(value).replace('&', r'\u0026').replace('<', r'\u003C')
+            .replace('>', r'\u003E'))
+
 # Colours used for the "availability" barcode, keyed by task status.
 STATUS_COLORS = {
     Task.Status.DONE: BLUE,
@@ -301,7 +307,7 @@ def _dashboard_context(request, tasks, projects_qs, *, scope_label, subtitle,
         'focus_actions': engine.recommend_actions(request.user, focus_tasks),
         'can_add': can_add,
         'recent_activity': activity_qs[:6],
-        'charts_json': json.dumps(charts),
+        'charts_json': _script_json(charts),
     }
     if extra:
         ctx.update(extra)
@@ -428,7 +434,7 @@ def _manager_dashboard(request):
         'data': [row['open'] for row in team_perf],
         'colors': [BLUE, '#8b5cf6', '#22c55e', '#f59e0b', '#0ea5e9'],
     }
-    ctx['charts_json'] = json.dumps(chart_data)
+    ctx['charts_json'] = _script_json(chart_data)
     return render(request, 'dashboard/manager.html', ctx)
 
 

@@ -6,6 +6,7 @@ from django.http import HttpResponse
 from django.urls import reverse
 from django.shortcuts import render
 from xml.sax.saxutils import escape
+from django.conf import settings
 
 
 PUBLIC_SITEMAP_PATHS = ('accounts:home', 'accounts:about', 'accounts:contact',
@@ -49,3 +50,18 @@ def healthz(request):
     except DatabaseError:
         return JsonResponse({'status': 'unavailable'}, status=503)
     return JsonResponse({'status': 'ok'})
+
+
+@require_GET
+def service_worker(request):
+    """Serve the worker from the origin root so it can control the whole app."""
+    path = settings.BASE_DIR / 'static' / 'js' / 'service-worker.js'
+    response = HttpResponse(path.read_text(encoding='utf-8'), content_type='application/javascript; charset=utf-8')
+    response['Cache-Control'] = 'no-cache'
+    response['Service-Worker-Allowed'] = '/'
+    return response
+
+
+@require_GET
+def offline(request):
+    return render(request, 'offline.html')

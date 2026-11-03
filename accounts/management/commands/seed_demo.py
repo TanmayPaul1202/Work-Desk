@@ -12,6 +12,7 @@ import random
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -109,6 +110,8 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        if not settings.DEBUG:
+            raise CommandError('Demo data seeding is disabled when DJANGO_DEBUG is false.')
         rng = random.Random(42)
 
         if options['reset']:

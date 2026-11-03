@@ -19,6 +19,13 @@
     --font-public-title: 'DM Serif Display', Georgia, serif;
 }
 
+/* Keep public and authentication pages on one predictable font stack. */
+.public-site {
+    --font-head: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-body: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-public-title: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
 body { background: var(--bg); color: var(--ink); }
 ::selection { background: var(--brand-lime); color: var(--brand-deep); }
 :focus-visible { outline: 3px solid var(--brand-green) !important; outline-offset: 3px; }
@@ -30,6 +37,7 @@ body { background: var(--bg); color: var(--ink); }
     box-shadow: 0 9px 24px rgba(114, 210, 168, .24);
 }
 .brand-name { letter-spacing: -.055em; }
+.brand-logo-art { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
 .brand-tagline { color: rgba(255,255,255,.56); font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; }
 .sidebar-brand { text-decoration: none; }
 
@@ -136,6 +144,16 @@ body { background: var(--bg); color: var(--ink); }
 .footer-brand .brand-logo { display: grid; width: 40px; height: 40px; place-items: center; }
 .footer-brand .brand-name { font: 800 1.25rem var(--font-head); letter-spacing: -.055em; }
 .footer-summary { max-width: 39ch; margin: 1rem 0 0; color: #a9bdb1; font-size: .9rem; line-height: 1.65; }
+.footer-app-download { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 1.2rem 0; border-top: 1px solid rgba(220,238,225,.14); }
+.footer-app-download .footer-heading { margin-bottom: .35rem; }
+.footer-app-download p { margin: 0; color: #a9bdb1; font-size: .84rem; }
+.footer-store-links { display: flex; flex-wrap: wrap; gap: .65rem; }
+.footer-store-badge { display: inline-flex; min-width: 142px; align-items: center; gap: .65rem; padding: .6rem .85rem; border: 1px solid rgba(220,238,225,.24); border-radius: 10px; background: rgba(255,255,255,.06); color: #f4f7f3; font-size: .84rem; font-weight: 700; text-decoration: none; }
+a.footer-store-badge:hover, a.footer-store-badge:focus-visible { border-color: #d8ef96; background: rgba(255,255,255,.12); color: #d8ef96; }
+.footer-store-badge > i { font-size: 1.35rem; }
+.footer-store-badge > span { display: grid; line-height: 1.2; }
+.footer-store-badge small { margin-top: .16rem; color: #a9bdb1; font-size: .66rem; font-weight: 500; }
+.footer-store-badge.is-coming-soon { cursor: default; }
 .footer-heading { margin: .15rem 0 1rem; color: #f4f7f3; font: 750 .78rem var(--font-head); letter-spacing: .09em; text-transform: uppercase; }
 .footer-links { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }
 .footer-links a { color: #bdcdc3; font-size: .88rem; text-decoration: none; transition: color .15s ease; }
@@ -270,7 +288,7 @@ h1, .page-title, .topbar .page-title {
 .preview-caption { margin: .65rem .25rem 0; color: #738078; font-size: .7rem; text-align: right; }
 
 /* Signup: WorkDesk project onboarding */
-.signup-page { min-height: 100vh; display: grid; grid-template-columns: minmax(360px, .88fr) minmax(600px, 1.12fr); background: #f5f8f6; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+.signup-page { min-height: 100vh; display: grid; grid-template-columns: minmax(360px, .88fr) minmax(600px, 1.12fr); background: #f5f8f6; font-family: var(--font-body); }
 .signup-brand-panel { position: relative; display: flex; min-height: 100vh; flex-direction: column; justify-content: space-between; overflow: hidden; padding: clamp(2rem, 4vw, 3.75rem); color: #fff; background: var(--c-gradient); }
 .signup-brand-panel::before, .signup-brand-panel::after { position: absolute; z-index: 0; border: 1px solid rgba(255,255,255,.13); border-radius: 50%; content: ""; pointer-events: none; }
 .signup-brand-panel::before { width: 520px; height: 520px; top: -270px; right: -210px; }
@@ -283,7 +301,7 @@ h1, .page-title, .topbar .page-title {
 .signup-brand-content { width: min(100%, 600px); margin: auto; padding: 2.5rem 0; }
 .signup-eyebrow, .signup-form-kicker { display: inline-flex; align-items: center; font-size: .72rem; font-weight: 800; letter-spacing: .13em; }
 .signup-eyebrow { margin-bottom: 1.15rem; padding: .48rem .75rem; border: 1px solid rgba(255,255,255,.24); border-radius: 999px; background: rgba(255,255,255,.1); color: rgba(255,255,255,.94); }
-.signup-brand-content h1 { margin: 0 0 .7rem; font-family: ui-sans-serif, system-ui, sans-serif; font-size: clamp(2.25rem, 3.3vw, 3.35rem); font-weight: 700; letter-spacing: -.045em; line-height: 1.04; }
+.signup-brand-content h1 { margin: 0 0 .7rem; font-family: var(--font-head); font-size: clamp(2.25rem, 3.3vw, 3.35rem); font-weight: 700; letter-spacing: -.045em; line-height: 1.04; }
 .signup-brand-copy { max-width: 460px; margin-bottom: 1.5rem; color: rgba(255,255,255,.78); font-size: .96rem; line-height: 1.65; }
 .signup-board { padding: 1rem; border: 1px solid rgba(255,255,255,.22); border-radius: 17px; background: rgba(255,255,255,.13); box-shadow: 0 20px 50px rgba(19,30,70,.16); backdrop-filter: blur(12px); }
 .signup-board-top, .signup-board-top > div, .signup-board-footer { display: flex; align-items: center; }
@@ -323,7 +341,7 @@ h1, .page-title, .topbar .page-title {
 .signup-form-wrap { width: 100%; max-width: 610px; padding: clamp(1.5rem, 3.2vw, 2.65rem); border: 1px solid #e5ebe7; border-radius: 22px; background: #fff; box-shadow: 0 22px 65px rgba(24,51,37,.075), 0 2px 8px rgba(24,51,37,.035); }
 .signup-form-heading { margin-bottom: 1.65rem; }
 .signup-form-kicker { margin-bottom: .55rem; color: var(--c-primary); font-size: .65rem; }
-.signup-form-heading h2 { margin: 0 0 .4rem; color: #17251d; font-family: ui-sans-serif, system-ui, sans-serif; font-size: clamp(1.55rem, 2.4vw, 2rem); font-weight: 650; letter-spacing: -.035em; }
+.signup-form-heading h2 { margin: 0 0 .4rem; color: #17251d; font-family: var(--font-head); font-size: clamp(1.55rem, 2.4vw, 2rem); font-weight: 650; letter-spacing: -.035em; }
 .signup-form-heading p { margin: 0; color: #718078; font-size: .9rem; }
 .signup-form .form-label { margin-bottom: .38rem; color: #3e5046; font-size: .76rem; font-weight: 700; }
 .signup-form .form-label span { color: #89958e; font-weight: 500; }
@@ -423,6 +441,7 @@ h1, .page-title, .topbar .page-title {
     .signup-form .row { --bs-gutter-y: .8rem; }
 }
 
+
 .home-features, .home-roles { padding: clamp(3.5rem, 6vw, 5.25rem) 0; }
 .home-features { background: #fff; border-top: 1px solid #e6ece7; border-bottom: 1px solid #e6ece7; }
 .section-intro { max-width: 650px; margin-bottom: 1.8rem; }
@@ -457,6 +476,15 @@ h1, .page-title, .topbar .page-title {
 .home-bottom-cta { padding: 2.5rem 0; background: #e8f0e9; }
 .home-bottom-cta .container { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; }
 .home-bottom-cta h2 { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); }
+.home-download-app { padding: clamp(2.5rem, 5vw, 4rem) 0; background: #f5f8f5; }
+.home-download-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(160px, .65fr) minmax(250px, .9fr); align-items: center; gap: clamp(1.25rem, 3vw, 2.5rem); }
+.home-download-art { display: block; width: min(100%, 250px); max-height: 230px; object-fit: contain; mix-blend-mode: multiply; justify-self: center; }
+.home-download-copy { max-width: 620px; }
+.home-download-copy h2 { margin: .35rem 0 .65rem; color: var(--brand-deep); font: 750 clamp(1.7rem, 3.4vw, 2.55rem)/1.12 var(--font-head); letter-spacing: -.045em; }
+.home-download-copy > p:last-child { max-width: 55ch; margin: 0; color: #607067; line-height: 1.65; }
+.home-download-actions { display: grid; justify-items: start; gap: .75rem; }
+.home-download-actions .home-cta { border: 0; cursor: pointer; }
+.home-download-help { max-width: 42ch; margin: 0; color: #68786e; font-size: .8rem; line-height: 1.55; }
 
 @keyframes home-enter {
     from { opacity: 0; transform: translateY(9px); }
@@ -594,6 +622,8 @@ h1, .page-title, .topbar .page-title {
     .legal-toc { position: static; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
 }
 @media (max-width: 767.98px) {
+    .footer-app-download { align-items: flex-start; flex-direction: column; }
+    .home-download-layout { grid-template-columns: 1fr; }
     .about-roles-grid { grid-template-columns: 1fr; }
     .about-role-card { min-height: 0; }
     .about-features-grid { grid-template-columns: 1fr; }
@@ -660,4 +690,86 @@ h1, .page-title, .topbar .page-title {
 @media (max-width: 575.98px) {
     .analytics-consent { inset-inline: .5rem; bottom: .5rem; }
     .analytics-consent button { margin: .25rem .25rem 0 0; }
+}
+/* PWA controls stay unobtrusive and respect the existing WorkDesk palette. */
+.pwa-controls { position: fixed; z-index: 1090; right: 1rem; bottom: 1rem; display: grid; justify-items: end; gap: .55rem; }
+.pwa-action { box-shadow: 0 8px 24px #142a2633; }
+.pwa-network-status { max-width: min(92vw, 420px); padding: .75rem 1rem; border: 1px solid #f0d68b; border-radius: 12px; background: #fff8df; color: #5e4a12; box-shadow: 0 8px 24px #142a261a; font-size: .9rem; }
+
+/* Responsive application and public layouts */
+html, body { min-width: 320px; }
+body { overflow-x: clip; }
+img, svg, video, canvas, iframe { max-width: 100%; }
+.app-shell, .main-wrap, .page-body, .page-body > *, .section-card, .card, .row > *,
+.topbar, .topbar > *, .navbar-public .container, .container, .container-fluid { min-width: 0; }
+.page-body, .section-card, .card, .modal-content, .dropdown-menu { overflow-wrap: anywhere; }
+.table-responsive { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.dropdown-menu:not(.show) { display: none; }
+.table-responsive > .table { min-width: 620px; }
+.form-control, .form-select { min-height: 44px; }
+.btn, .dropdown-item, .side-link { min-height: 44px; }
+.side-link { display: flex; align-items: center; }
+.pagination { flex-wrap: wrap; row-gap: .35rem; }
+.topbar .page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar > .d-flex { flex: 0 0 auto; }
+.card-head { gap: .75rem; flex-wrap: wrap; }
+.card-head > * { min-width: 0; }
+.board-scroll { grid-auto-columns: minmax(min(285px, 88vw), 1fr); overscroll-behavior-inline: contain; scroll-snap-type: x proximity; }
+.kanban-col { min-width: 0; scroll-snap-align: start; }
+.task-card, .task-card .tt, .task-meta { min-width: 0; overflow-wrap: anywhere; }
+.signup-form .row > *, .signup-form-panel, .signup-form-wrap, .signup-form { min-width: 0; }
+.signup-form .form-control, .signup-form .form-select { display: block; width: 100%; max-width: 100%; }
+.about-intro { overflow: hidden; }
+
+@media (min-width: 992px) {
+    /* Let long forms and short laptop screens scroll instead of clipping content. */
+    .signup-page { height: auto; min-height: 100vh; min-height: 100svh; overflow: visible; }
+    .signup-brand-panel { min-height: 100vh; min-height: 100svh; }
+    .signup-form-panel { min-height: 100vh; min-height: 100svh; height: auto; }
+}
+
+@media (max-width: 991.98px) {
+    body.sidebar-open { overflow: hidden; }
+    .sidebar { width: min(300px, 86vw); max-width: 100%; padding-bottom: env(safe-area-inset-bottom); }
+    .main-wrap { width: 100%; }
+    .page-body { padding: clamp(.85rem, 3vw, 1.5rem); }
+    .topbar { gap: .6rem; padding-inline: clamp(.65rem, 2.5vw, 1.25rem); }
+    .menu-toggle { flex: 0 0 44px; width: 44px; height: 44px; align-items: center; justify-content: center; padding: 0; }
+    .board-scroll { grid-auto-columns: minmax(min(340px, 82vw), 1fr); }
+    .signup-form-panel { width: 100%; align-items: stretch; }
+    .signup-form-wrap { width: 100%; margin-inline: auto; }
+}
+
+@media (max-width: 767.98px) {
+    .topbar { min-height: 64px; }
+    .topbar .page-title { flex: 1 1 auto; font-size: clamp(.92rem, 3.5vw, 1.05rem); }
+    .topbar .search-box { display: none !important; }
+    .page-body { padding: .9rem .75rem; }
+    .section-card .card-head { padding: .9rem 1rem; }
+    .board-scroll { grid-auto-columns: minmax(84vw, 1fr); gap: .75rem; padding-inline: .05rem; }
+    .kanban-col { padding: .75rem; }
+    .table-responsive > .table { min-width: 560px; }
+    .modal-dialog { margin: .5rem; }
+    .modal-dialog-centered { min-height: calc(100% - 1rem); }
+    .home-download-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 575.98px) {
+    .topbar { gap: .4rem; padding-inline: .55rem; }
+    .topbar .page-title { font-size: .94rem; }
+    .topbar > .d-flex { gap: .3rem !important; }
+    .topbar .btn { width: 42px; min-width: 42px; padding-inline: .45rem; }
+    .topbar .dropdown > a { display: grid !important; min-width: 42px; min-height: 44px; place-items: center; }
+    .page-body { padding: .75rem .6rem; }
+    .section-card, .card, .kpi { border-radius: 15px; }
+    .section-card .card-head { align-items: flex-start; padding: .8rem; }
+    .section-card .card-head h5 { font-size: .94rem; }
+    .section-card .card-body, .card-body { padding: .9rem; }
+    .board-scroll { grid-auto-columns: 88vw; }
+    .table-responsive > .table { min-width: 520px; }
+    .table-responsive .btn { min-height: 38px; }
+    .signup-form-wrap { padding: 1rem; }
+    .footer-store-links { width: 100%; }
+    .footer-store-badge { min-width: 0; flex: 1 1 145px; }
+    .pwa-controls { right: .65rem; bottom: max(.65rem, env(safe-area-inset-bottom)); }
 }

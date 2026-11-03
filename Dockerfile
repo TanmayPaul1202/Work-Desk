@@ -12,7 +12,7 @@ COPY . .
 
 # Build the hashed, compressed static assets with a disposable build-only key.
 RUN DJANGO_DEBUG=false \
-    DJANGO_SECRET_KEY=workdesk-static-build-only-key \
+    DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')" \
     DJANGO_ALLOWED_HOSTS=localhost \
     python manage.py collectstatic --noinput
 

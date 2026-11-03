@@ -1,9 +1,9 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.core.management import call_command
 
 from tasks.models import Project, Task
-from .models import Role, User
+from .models import RateLimitAttempt, Role, User
 from .forms import LEGAL_POLICY_VERSION
 from django.utils import timezone
 
@@ -15,6 +15,48 @@ def create_user(*args, **kwargs):
 
 
 class AccountSecurityTests(TestCase):
+    def test_signup_and_privacy_request_routes_are_rate_limited(self):
+        for _ in range(10):
+            self.assertEqual(self.client.post(reverse('accounts:signup'), {}).status_code, 200)
+        signup_limited = self.client.post(reverse('accounts:signup'), {})
+        self.assertEqual(signup_limited.status_code, 429)
+        self.assertEqual(RateLimitAttempt.objects.filter(scope='signup').count(), 10)
+
+        privacy_data = {
+            'name': 'Test User', 'email': 'test@example.test',
+            'kind': 'ACCESS', 'details': 'Please provide my account data.',
+            'consent': 'on',
+        }
+        for _ in range(5):
+            self.assertEqual(self.client.post(reverse('accounts:privacy_request'), privacy_data).status_code, 302)
+        privacy_limited = self.client.post(reverse('accounts:privacy_request'), privacy_data)
+        self.assertEqual(privacy_limited.status_code, 429)
+        self.assertEqual(RateLimitAttempt.objects.filter(scope='privacy').count(), 5)
+
+    @override_settings(DEBUG=False)
+    def test_demo_accounts_cannot_sign_in_when_debug_is_disabled(self):
+        User.objects.create_user(
+            'demo-admin', password='public-demo-password', role=Role.ADMIN, is_demo=True,
+        )
+        response = self.client.post(reverse('accounts:login'), {
+            'username': 'demo-admin', 'password': 'public-demo-password', 'role': Role.ADMIN,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_login_attempts_are_rate_limited_by_a_hashed_ip(self):
+        for _ in range(10):
+            response = self.client.post(reverse('accounts:login'), {
+                'username': 'nobody', 'password': 'wrong-password', 'role': Role.MEMBER,
+            })
+            self.assertEqual(response.status_code, 200)
+        self.assertEqual(RateLimitAttempt.objects.filter(scope='login').count(), 10)
+        blocked = self.client.post(reverse('accounts:login'), {
+            'username': 'nobody', 'password': 'wrong-password', 'role': Role.MEMBER,
+        })
+        self.assertContains(blocked, 'Too many sign-in attempts', status_code=200)
+        self.assertEqual(RateLimitAttempt.objects.filter(scope='login').count(), 10)
+
     def test_public_signup_ignores_privileged_posted_role(self):
         response = self.client.post(reverse('accounts:signup'), {
             'username': 'newuser',
@@ -100,6 +142,7 @@ class AccountSecurityTests(TestCase):
         self.assertNotIn('stats', response.context)
         self.assertContains(response, '4')
 
+    @override_settings(DEBUG=True)
     def test_demo_seed_is_idempotent_and_reset_preserves_non_demo_data(self):
         owner = create_user('project-owner', password='safe-password', role=Role.MANAGER)
         project = Project.objects.create(name='Customer work', key='CUST', owner=owner)

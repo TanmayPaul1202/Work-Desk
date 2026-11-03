@@ -106,6 +106,8 @@ class PublicSiteTests(TestCase):
         self.assertEqual(response['X-Frame-Options'], 'DENY')
         self.assertEqual(response['Referrer-Policy'], 'strict-origin-when-cross-origin')
         self.assertEqual(response['Permissions-Policy'], 'camera=(), microphone=(), geolocation=()')
+        self.assertIn("frame-ancestors 'none'", response['Content-Security-Policy'])
+        self.assertEqual(response['Cross-Origin-Resource-Policy'], 'same-origin')
 
     @override_settings(DEBUG=False, ALLOWED_HOSTS=['testserver'], PUBLIC_BASE_URL='https://workdesk.example')
     def test_missing_route_uses_custom_noindex_404(self):
@@ -171,3 +173,4 @@ class PublicSiteTests(TestCase):
         response = self.client.get(reverse('dashboard:home'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'noindex, nofollow, noarchive')
+        self.assertIn('no-store', response['Cache-Control'])

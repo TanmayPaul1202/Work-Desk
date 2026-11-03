@@ -6,7 +6,7 @@ from accounts.models import Role, User
 from accounts.forms import LEGAL_POLICY_VERSION
 from django.utils import timezone
 
-from .forms import AttachmentForm, ProjectForm
+from .forms import AttachmentForm, ProjectForm, TaskForm
 from .models import Activity, Attachment, Project, Task
 import tempfile
 
@@ -31,6 +31,13 @@ class TaskAuthorizationTests(TestCase):
         cls.private_project = Project.objects.create(name='Private', key='PRV', owner=cls.manager)
         cls.private_task = Task.objects.create(title='Private task', project=cls.private_project,
                                                reporter=cls.manager)
+
+    def test_manager_task_form_excludes_projects_outside_their_membership(self):
+        other_manager = create_user('other-manager', password='safe-password', role=Role.MANAGER)
+        outside_project = Project.objects.create(name='Outside', key='OUT', owner=other_manager)
+        form = TaskForm(user=self.manager)
+        self.assertNotIn(outside_project, form.fields['project'].queryset)
+        self.assertIn(self.project, form.fields['project'].queryset)
 
     def test_task_pages_require_authentication(self):
         response = self.client.get(reverse('tasks:detail', args=[self.task.pk]))

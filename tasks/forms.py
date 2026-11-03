@@ -10,6 +10,10 @@ from .models import Attachment, Comment, Project, Task
 
 
 class ProjectForm(forms.ModelForm):
+    description = forms.CharField(required=False, max_length=10000, widget=forms.Textarea(
+        attrs={'class': 'form-control', 'rows': 3}
+    ))
+
     class Meta:
         model = Project
         fields = ('name', 'key', 'description', 'status', 'color', 'icon', 'members', 'due_date')
@@ -27,8 +31,24 @@ class ProjectForm(forms.ModelForm):
     def clean_key(self):
         return self.cleaned_data['key'].strip().upper()
 
+    def clean_color(self):
+        color = self.cleaned_data['color']
+        if not re.fullmatch(r'#[0-9A-Fa-f]{6}', color):
+            raise forms.ValidationError('Enter a valid six-digit hex color.')
+        return color
+
+    def clean_icon(self):
+        icon = self.cleaned_data['icon'].strip()
+        if not re.fullmatch(r'fa-[a-z0-9-]{1,36}', icon):
+            raise forms.ValidationError('Enter a valid Font Awesome icon class.')
+        return icon
+
 
 class TaskForm(forms.ModelForm):
+    description = forms.CharField(required=False, max_length=10000, widget=forms.Textarea(
+        attrs={'class': 'form-control', 'rows': 4}
+    ))
+
     class Meta:
         model = Task
         fields = ('title', 'description', 'project', 'status', 'priority', 'category',
@@ -50,12 +70,19 @@ class TaskForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['assignee'].queryset = User.objects.order_by('first_name', 'username')
         self.fields['assignee'].required = False
-        if user is not None and not (user.is_admin() or user.is_manager()):
-            # Members can only file tasks into projects they belong to.
-            self.fields['project'].queryset = user.projects.all() | user.owned_projects.all()
+        if user is not None and not user.is_admin():
+            # Validate project IDs against the user's actual project scope.
+            from django.db.models import Q
+            self.fields['project'].queryset = Project.objects.filter(
+                Q(owner=user) | Q(members=user)
+            ).distinct()
 
 
 class CommentForm(forms.ModelForm):
+    body = forms.CharField(max_length=5000, widget=forms.Textarea(
+        attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'Write a comment…'}
+    ))
+
     class Meta:
         model = Comment
         fields = ('body',)

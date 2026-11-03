@@ -2,10 +2,12 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from tasks.views import protected_media
-from .views import healthz, robots, sitemap
+from .views import healthz, offline, robots, service_worker, sitemap
 
 urlpatterns = [
     path('healthz/', healthz, name='healthz'),
+    path('service-worker.js', service_worker, name='service_worker'),
+    path('offline/', offline, name='offline'),
     path('sitemap.xml', sitemap, name='sitemap'),
     path('robots.txt', robots, name='robots'),
     path('admin/', RedirectView.as_view(pattern_name='dashboard:home', permanent=False), name='workdesk-admin-redirect'),

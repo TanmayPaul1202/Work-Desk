@@ -1,4 +1,6 @@
 {% extends 'base.html' %}
+
+{% block body_class %}public-site{% endblock %}
 {% load static %}
 
 {% block title %}Log In — WorkDesk{% endblock %}
@@ -11,7 +13,7 @@
 <main class="signup-page login-page" id="main-content">
     <section class="signup-brand-panel login-brand-panel" aria-label="About WorkDesk">
         <a href="{% url 'accounts:home' %}" class="signup-brand">
-            <span class="brand-logo"><i class="fa-solid fa-list-check"></i></span>
+            <span class="brand-logo"><img class="brand-logo-art" src="{% static 'img/Stylized Desk Worker with Clock.png' %}" alt=""></span>
             <span class="brand-name">WorkDesk</span>
         </a>
 
@@ -45,7 +47,7 @@
     <section class="signup-form-panel login-form-panel" aria-labelledby="login-title">
         <div class="signup-mobile-brand">
             <a href="{% url 'accounts:home' %}" class="signup-brand">
-                <span class="brand-logo"><i class="fa-solid fa-list-check"></i></span>
+                <span class="brand-logo"><img class="brand-logo-art" src="{% static 'img/Stylized Desk Worker with Clock.png' %}" alt=""></span>
                 <span class="brand-name">WorkDesk</span>
             </a>
         </div>

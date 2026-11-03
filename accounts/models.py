@@ -125,6 +125,16 @@ class ContactRateLimit(models.Model):
         indexes = [models.Index(fields=['ip_digest', 'created_at'])]
 
 
+class RateLimitAttempt(models.Model):
+    """Short lived request events keyed by a one-way IP digest."""
+    scope = models.CharField(max_length=16)
+    ip_digest = models.CharField(max_length=64, db_index=True)
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['scope', 'ip_digest', 'created_at'])]
+
+
 class PrivacyRequest(models.Model):
     class Kind(models.TextChoices):
         ACCESS = 'ACCESS', 'Access my data'

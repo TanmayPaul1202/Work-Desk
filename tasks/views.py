@@ -384,4 +384,5 @@ def _serve_upload(field_file, filename, *, as_attachment):
                             filename=PurePosixPath(filename).name,
                             content_type=content_type)
     response['X-Content-Type-Options'] = 'nosniff'
+    response['Cache-Control'] = 'private, no-store'
     return response

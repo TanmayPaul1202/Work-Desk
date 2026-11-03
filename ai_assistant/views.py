@@ -47,8 +47,8 @@ def assistant(request):
 @require_POST
 def analyze(request):
     """AJAX: analyze free text (title/description) and return suggestions."""
-    title = request.POST.get('title', '')
-    description = request.POST.get('description', '')
+    title = request.POST.get('title', '')[:200]
+    description = request.POST.get('description', '')[:5000]
     text = f'{title} {description}'
     due = engine.parse_natural_date(text)
     priority = engine.suggest_priority(text, due)
@@ -64,6 +64,6 @@ def analyze(request):
 @login_required
 @require_POST
 def parse_date(request):
-    text = request.POST.get('text', '')
+    text = request.POST.get('text', '')[:500]
     parsed = engine.parse_natural_date(text)
     return JsonResponse({'date': parsed.isoformat() if parsed else None})

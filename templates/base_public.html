@@ -1,11 +1,10 @@
 {% extends 'base.html' %}
 {% load static %}
 
+{% block body_class %}public-site{% endblock %}
+
 {% block extra_head %}
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"WorkDesk","url":"{{ public_base_url|escapejs }}"}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&display=swap" rel="stylesheet">
 {% endblock %}
 
 {% block body %}
@@ -13,7 +12,7 @@
 <nav class="navbar navbar-expand-lg navbar-public sticky-top">
     <div class="container">
         <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'accounts:home' %}">
-            <span class="brand-logo"><i class="fa-solid fa-circle-nodes"></i></span>
+            <span class="brand-logo"><img class="brand-logo-art" src="{% static 'img/Stylized Desk Worker with Clock.png' %}" alt=""></span>
             <span class="brand-name text-gradient">WorkDesk</span>
         </a>
         <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navmenu" aria-controls="navmenu" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,7 +43,7 @@
         <div class="row g-4 g-lg-5 footer-main">
             <div class="col-lg-5">
                 <a class="footer-brand" href="{% url 'accounts:home' %}">
-                    <span class="brand-logo"><i class="fa-solid fa-circle-nodes" aria-hidden="true"></i></span>
+                    <span class="brand-logo"><img class="brand-logo-art" src="{% static 'img/Stylized Desk Worker with Clock.png' %}" alt=""></span>
                     <span class="brand-name">WorkDesk</span>
                 </a>
                 <p class="footer-summary">Projects, tasks, and team progress in one place. Keep the next step visible and the work moving.</p>
@@ -73,6 +72,24 @@
                 </aside>
             </div>
         </div>
+        <section class="footer-app-download" aria-label="Get WorkDesk">
+            <div>
+                <h2 class="footer-heading">Get WorkDesk</h2>
+                <p>Install WorkDesk from your browser. Store links appear here when listings are published.</p>
+            </div>
+            <div class="footer-store-links">
+                {% if google_play_store_url %}
+                    <a class="footer-store-badge" href="{{ google_play_store_url }}" target="_blank" rel="noopener noreferrer" aria-label="Get WorkDesk on Google Play"><i class="fa-brands fa-google-play" aria-hidden="true"></i><span>Google Play</span></a>
+                {% else %}
+                    <span class="footer-store-badge is-coming-soon" aria-label="Google Play listing coming soon"><i class="fa-brands fa-google-play" aria-hidden="true"></i><span>Google Play<small>Coming soon</small></span></span>
+                {% endif %}
+                {% if apple_app_store_url %}
+                    <a class="footer-store-badge" href="{{ apple_app_store_url }}" target="_blank" rel="noopener noreferrer" aria-label="Download WorkDesk on the App Store"><i class="fa-brands fa-apple" aria-hidden="true"></i><span>App Store</span></a>
+                {% else %}
+                    <span class="footer-store-badge is-coming-soon" aria-label="Apple App Store listing coming soon"><i class="fa-brands fa-apple" aria-hidden="true"></i><span>App Store<small>Coming soon</small></span></span>
+                {% endif %}
+            </div>
+        </section>
         <nav class="footer-policy-row" aria-label="Policies and privacy">
             <a href="{% url 'accounts:contact' %}">Contact</a>
             {% if ga4_measurement_id %}<button type="button" class="btn btn-link p-0" id="analytics-preferences">Analytics settings</button>{% endif %}

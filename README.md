@@ -67,6 +67,13 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
+### 2a. Configure local development
+
+Copy `.env.example` to `.env`, then set `DJANGO_DEBUG=true`, a local random
+`DJANGO_SECRET_KEY` (at least 50 characters), and local allowed hosts. Do not
+reuse a production secret for local development. Production starts with debug
+disabled and refuses to start without an explicit secret and exact host list.
+
 ### 3. Initialize the database
 
 ```bash
@@ -160,6 +167,47 @@ Before deploying:
 - Configure persistent, private storage for uploaded files.
 - Establish database and media backups.
 - Review the deployment-specific security settings.
+
+Production settings default to HTTPS redirects, secure session and CSRF cookies,
+one year of HSTS, same-origin browser resource policy, and a restrictive Content
+Security Policy. Set `DJANGO_BEHIND_TLS_PROXY=true` only when the trusted hosting
+proxy terminates TLS and overwrites `X-Forwarded-Proto`; otherwise HTTPS redirect
+loops can occur. Keep `DJANGO_HSTS_INCLUDE_SUBDOMAINS=false` until every
+subdomain is HTTPS-ready. PostgreSQL URLs use TLS by default and production
+rejects URL options that disable or weaken certificate verification. The
+application does not enable cross-origin API access; keep the web client and API
+on the same origin unless a reviewed CORS policy is deliberately added.
+
+Failed sign-ins are limited to 10 attempts per IP in 15 minutes; signup is
+limited to 10 attempts per hour and privacy requests to five per hour, using
+keyed one-way IP digests. Contact submissions have their own database-backed
+rate limit. Configure the hosting layer to preserve the actual client IP in
+`REMOTE_ADDR`; the app does not trust forwarded IP headers by default. Back up
+the database, restrict database network access and credentials, and apply the
+new `accounts.0005_ratelimitattempt` migration before deployment.
+
+### Progressive Web App
+
+WorkDesk can be installed from supported browsers when served over HTTPS (or from
+`localhost` during development). Open the site, sign in as usual, then use the
+**Install WorkDesk** button when the browser offers it. In Safari on iPhone or
+iPad, use **Share → Add to Home Screen**; in browsers that do not expose an
+install prompt, use the browser menu's **Install app** or **Add to Home Screen**
+option. Installed launches use the standalone display mode. A waiting app update
+is offered through the **Update WorkDesk** button.
+
+The public homepage includes a browser install section. The Google Play and Apple
+App Store badges stay marked **Coming soon** until official listings exist. After
+publishing the app listings, set `GOOGLE_PLAY_STORE_URL` and
+`APPLE_APP_STORE_URL` to their HTTPS listing URLs; the footer links are enabled
+only for valid URLs on the official store domains.
+
+The service worker caches public static assets and the standalone offline page.
+Authenticated pages, task and project data, forms, uploads, and API requests are
+never stored for offline use. Offline mode therefore provides a reconnect page;
+it does not support editing or viewing private workspace data without a server
+connection. This project currently has no push-subscription or push-delivery
+backend, so task assignment and deadline push notifications are not enabled.
 
 The Docker build and a live PostgreSQL deployment have not been verified in the current environment. Verify them before treating the application as production-ready.
 
