@@ -32,10 +32,16 @@ def _env_bool(name, default=False):
 
 DEBUG = _env_bool('DJANGO_DEBUG', default=False)
 
-_default_hosts = 'localhost,127.0.0.1,[::1]' if DEBUG else ''
-ALLOWED_HOSTS = [host.strip() for host in os.environ.get(
-    'DJANGO_ALLOWED_HOSTS', _default_hosts
-).split(',') if host.strip()]
+_vercel_hosts = ','.join(filter(None, (
+    os.environ.get('VERCEL_URL', '').strip(),
+    os.environ.get('VERCEL_PROJECT_PRODUCTION_URL', '').strip(),
+)))
+_default_hosts = 'localhost,127.0.0.1,[::1]' if DEBUG else _vercel_hosts
+_configured_hosts = os.environ.get('DJANGO_ALLOWED_HOSTS', _default_hosts)
+ALLOWED_HOSTS = list(dict.fromkeys(
+    host.strip() for host in f'{_configured_hosts},{_vercel_hosts}'.split(',')
+    if host.strip()
+))
 if not DEBUG and (not ALLOWED_HOSTS or any(
     not host or '*' in host or host.startswith('.') for host in ALLOWED_HOSTS
 )):
@@ -109,6 +115,8 @@ DATABASES = {
     }
 }
 DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+if not DEBUG and os.environ.get('VERCEL') and not DATABASE_URL:
+    raise ImproperlyConfigured('DATABASE_URL must be set on Vercel; SQLite storage is not persistent there.')
 if DATABASE_URL:
     DATABASES['default'] = dj_database_url.parse(
         DATABASE_URL,
