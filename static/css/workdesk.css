@@ -14,16 +14,17 @@
     --radius-sm: 14px;
     --shadow-sm: 0 4px 18px rgba(25, 48, 41, .055);
     --shadow: 0 18px 42px rgba(25, 48, 41, .11);
-    --font-head: 'Manrope', system-ui, sans-serif;
-    --font-body: 'DM Sans', system-ui, sans-serif;
-    --font-public-title: 'DM Serif Display', Georgia, serif;
+    --font-workdesk: 'Poppins', Arial, sans-serif;
+    --font-head: var(--font-workdesk);
+    --font-body: var(--font-workdesk);
+    --font-public-title: var(--font-workdesk);
 }
 
-/* Keep public and authentication pages on one predictable font stack. */
+/* Use one font across public, authentication, and workspace pages. */
 .public-site {
-    --font-head: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --font-body: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --font-public-title: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-head: var(--font-workdesk);
+    --font-body: var(--font-workdesk);
+    --font-public-title: var(--font-workdesk);
 }
 
 body { background: var(--bg); color: var(--ink); }
@@ -200,8 +201,7 @@ a.footer-store-badge:hover, a.footer-store-badge:focus-visible { border-color: #
     letter-spacing: -.065em;
 }
 .home-title span { color: #33795f; }
-.home-title, .section-intro h2, .home-bottom-cta h2,
-.about-intro h1, .about-section-heading h2, .about-cta-section h2 {
+.home-title, .section-intro h2, .home-bottom-cta h2 {
     font-family: var(--font-public-title);
     font-weight: 400;
 }
@@ -639,6 +639,10 @@ h1, .page-title, .topbar .page-title {
 @media (prefers-reduced-motion: reduce) {
     .role-card { animation: none; }
 }
+
+h1, h2, h3, h4, h5, h6 { font-weight: 500 !important; }
+.home-title { font-weight: 400 !important; }
+strong, b, .fw-bold, .brand-name { font-weight: 600 !important; }
 
 .table > :not(caption) > * > * { border-bottom-color: #edf1ed; }
 .table thead th { font-size: .68rem; letter-spacing: .1em; }

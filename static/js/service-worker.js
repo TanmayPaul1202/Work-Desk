@@ -1,5 +1,5 @@
 /* WorkDesk PWA worker. Authenticated HTML and all API/form requests are network-only. */
-const CACHE_VERSION = "workdesk-shell-v3";
+const CACHE_VERSION = "workdesk-shell-v4";
 // Keep hashed production static paths compatible with Django Manifest storage.
 // Static assets are cached as the browser requests their resolved URLs.
 const SHELL_ASSETS = ["/offline/"];

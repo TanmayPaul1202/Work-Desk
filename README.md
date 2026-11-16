@@ -39,7 +39,7 @@ Open <http://127.0.0.1:8000/>. Optional sample data can be created with `python 
 
 ## Deployment
 
-The repository includes a Dockerfile and supports Django deployment on Vercel. Vercel detects the Django project from `manage.py`; `.python-version` pins Python 3.12. Static assets are collected during the build and served with WhiteNoise.
+The repository includes a Dockerfile and supports Django deployment on Vercel. Vercel detects the Django project from `manage.py`; `.python-version` pins Python 3.12. `vercel.json` runs `collectstatic` during the build so WhiteNoise's hashed static-file manifest is available when pages render.
 
 Set these environment variables in Vercel:
 
@@ -57,6 +57,8 @@ Vercel's deployment hostname is also added to `ALLOWED_HOSTS` automatically. Nev
 ```bash
 python manage.py migrate --noinput
 ```
+
+Configure the listed environment variables for every Vercel environment where a deployment is built. The build runs Django's production settings to collect static files, so it requires a valid `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and `DATABASE_URL` even though it does not connect to the database. After deploying, check `/healthz/`; it should return `{"status": "ok"}`.
 
 Uploaded files currently use local filesystem storage. Configure durable external storage before relying on avatars or attachments in a serverless deployment.
 
