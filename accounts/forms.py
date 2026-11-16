@@ -1,65 +1,167 @@
 from django import forms
 from django.conf import settings
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.utils import timezone
+from django.utils.text import slugify
+from zoneinfo import available_timezones
 
-from .models import PrivacyRequest, Role, User
+from .models import Organization, PendingWorkspaceSignup, PrivacyRequest, Role, User
 
 
 BASE_INPUT = 'form-control form-control-lg'
 LEGAL_POLICY_VERSION = '2026-11-02'
 
 
-class SignUpForm(UserCreationForm):
-    first_name = forms.CharField(max_length=30, required=True, label='First name')
-    last_name = forms.CharField(max_length=30, required=True, label='Last name')
-    email = forms.EmailField(required=True, label='Email address')
-    job_title = forms.CharField(max_length=80, required=False, label='Job title')
+def organization_seat_limit_message(organization):
+    limit = organization.seat_limit
+    return (
+        f'This workspace has reached its {organization.get_plan_display()} limit '
+        f'of {limit} accounts. Remove an existing account before adding another.'
+    )
+
+
+class WorkspaceDetailsForm(forms.Form):
+    organization_name = forms.CharField(max_length=120, label='Workspace name')
+    organization_slug = forms.CharField(
+        max_length=60,
+        required=False,
+        label='Workspace URL',
+        validators=[RegexValidator(
+            regex=r'^[a-z0-9]+(?:-[a-z0-9]+)*$',
+            message='Use lowercase letters, numbers, and single hyphens only.',
+        )],
+    )
+    organization_type = forms.ChoiceField(
+        choices=[('', 'Select an organization type'), *Organization.OrganizationType.choices],
+        label='Organization type',
+    )
+    team_size = forms.ChoiceField(
+        choices=[('', 'Select a team size'), *Organization.TeamSize.choices],
+        label='Team size',
+    )
+    industry = forms.ChoiceField(
+        choices=[('', 'Select an industry'), *Organization.Industry.choices],
+        required=False,
+    )
+    timezone = forms.ChoiceField(
+        choices=[(zone, zone) for zone in sorted(available_timezones())],
+        label='Timezone',
+    )
+
+    def __init__(self, *args, **kwargs):
+        self.reserved_slug = kwargs.pop('reserved_slug', None)
+        super().__init__(*args, **kwargs)
+        self.fields['timezone'].initial = settings.TIME_ZONE
+        for name, field in self.fields.items():
+            field.widget.attrs['class'] = 'form-select' if isinstance(
+                field.widget, forms.Select,
+            ) else BASE_INPUT
+            field.widget.attrs.setdefault(
+                'placeholder', field.label or name.replace('_', ' ').title(),
+            )
+
+    def clean_organization_name(self):
+        name = self.cleaned_data['organization_name'].strip()
+        if not name:
+            raise forms.ValidationError('Enter a workspace name.')
+        return name
+
+    def clean_organization_slug(self):
+        slug = self.cleaned_data.get('organization_slug', '').strip().lower()
+        if not slug:
+            slug = slugify(self.cleaned_data.get('organization_name', ''))
+        if not slug or len(slug) > 60:
+            raise forms.ValidationError('Enter a valid workspace URL.')
+        reservations = PendingWorkspaceSignup.objects.filter(
+            organization_slug=slug, expires_at__gt=timezone.now(),
+        )
+        if self.reserved_slug:
+            reservations = reservations.exclude(organization_slug=self.reserved_slug)
+        if Organization.objects.filter(slug=slug).exists() or reservations.exists():
+            raise forms.ValidationError('That workspace URL is already in use.')
+        return slug
+
+
+class WorkspaceAdminForm(forms.Form):
+    first_name = forms.CharField(max_length=30, required=True)
+    last_name = forms.CharField(max_length=30, required=True)
+    email = forms.EmailField(required=True)
+    username = forms.CharField(
+        max_length=150,
+        required=False,
+        validators=User._meta.get_field('username').validators,
+    )
+    job_title = forms.CharField(max_length=80, required=False)
+    password1 = forms.CharField(
+        label='Password',
+        strip=False,
+        max_length=128,
+        widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
+    )
+    password2 = forms.CharField(
+        label='Confirm password',
+        strip=False,
+        max_length=128,
+        widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
+    )
     accept_legal = forms.BooleanField(
         required=True,
         label='I agree to the Terms of Service and confirm I have read the Privacy Policy.',
-        error_messages={'required': 'You must accept the Terms and acknowledge the Privacy Policy to create an account.'},
+        error_messages={
+            'required': 'You must accept the Terms and acknowledge the Privacy Policy to create a workspace.',
+        },
     )
-
-    class Meta:
-        model = User
-        fields = ('username', 'first_name', 'last_name', 'email',
-                  'job_title', 'password1', 'password2')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for name, field in self.fields.items():
-            field.widget.attrs.update({'class': BASE_INPUT})
-            field.widget.attrs.setdefault('placeholder', field.label or name.replace('_', ' ').title())
-        self.fields['accept_legal'].widget.attrs.update({'class': 'form-check-input'})
-        self.fields['password1'].widget.attrs['autocomplete'] = 'new-password'
-        self.fields['password2'].widget.attrs['autocomplete'] = 'new-password'
+            field.widget.attrs.update({
+                'class': 'form-check-input' if name == 'accept_legal' else BASE_INPUT,
+            })
+            if name != 'accept_legal':
+                field.widget.attrs.setdefault(
+                    'placeholder', field.label or name.replace('_', ' ').title(),
+                )
 
     def clean_email(self):
         email = self.cleaned_data['email']
         if User.objects.filter(email__iexact=email).exists():
-            raise forms.ValidationError('An account with this email already exists.')
+            raise forms.ValidationError(
+                'An account with this email already exists. Sign in instead.',
+            )
         return email
 
-    def save(self, commit=True):
-        user = super().save(commit=False)
-        user.email = self.cleaned_data['email']
-        user.first_name = self.cleaned_data['first_name']
-        user.last_name = self.cleaned_data['last_name']
-        # Public signup always creates a least-privileged account. Never trust
-        # a role supplied in POST data.
-        user.role = Role.MEMBER
-        user.job_title = self.cleaned_data.get('job_title', '')
-        user.legal_acceptance_at = timezone.now()
-        user.legal_acceptance_version = LEGAL_POLICY_VERSION
-        if commit:
-            user.save()
-        return user
+    def clean_username(self):
+        username = self.cleaned_data['username'].strip()
+        if username and User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError('That username is already in use.')
+        return username
+
+    def clean(self):
+        cleaned_data = super().clean()
+        password1 = cleaned_data.get('password1')
+        password2 = cleaned_data.get('password2')
+        if password1 and password2 and password1 != password2:
+            self.add_error('password2', 'The passwords do not match.')
+        if password1:
+            user = User(
+                username=cleaned_data.get('username') or cleaned_data.get('email', ''),
+                first_name=cleaned_data.get('first_name', ''),
+                last_name=cleaned_data.get('last_name', ''),
+                email=cleaned_data.get('email', ''),
+            )
+            try:
+                validate_password(password1, user=user)
+            except ValidationError as error:
+                self.add_error('password1', error)
+        return cleaned_data
 
 
-class AdminUserCreateForm(UserCreationForm):
-    """Admin-facing form to create a new team member."""
+class UserCreateForm(UserCreationForm):
+    """Create accounts for admins or member accounts for managers."""
     first_name = forms.CharField(max_length=30, required=True)
     last_name = forms.CharField(max_length=30, required=True)
     email = forms.EmailField(required=True)
@@ -71,11 +173,21 @@ class AdminUserCreateForm(UserCreationForm):
         fields = ('username', 'first_name', 'last_name', 'email', 'role',
                   'job_title', 'password1', 'password2')
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, manager_mode=False, organization=None, **kwargs):
+        self.manager_mode = manager_mode
+        self.organization = organization
         super().__init__(*args, **kwargs)
+        if self.manager_mode:
+            self.fields.pop('role')
         for name, field in self.fields.items():
             css = 'form-select' if name == 'role' else 'form-control'
             field.widget.attrs.update({'class': css})
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if self.organization is not None and not self.organization.can_add_user:
+            self.add_error(None, organization_seat_limit_message(self.organization))
+        return cleaned_data
 
     def clean_email(self):
         email = self.cleaned_data['email']
@@ -83,15 +195,17 @@ class AdminUserCreateForm(UserCreationForm):
             raise forms.ValidationError('An account with this email already exists.')
         return email
 
-    def save(self, commit=True):
+    def save(self, commit=True, *, organization=None):
         user = super().save(commit=False)
+        if organization is not None:
+            user.organization = organization
         user.email = self.cleaned_data['email']
         user.first_name = self.cleaned_data['first_name']
         user.last_name = self.cleaned_data['last_name']
-        user.role = self.cleaned_data['role']
+        user.role = Role.MEMBER if self.manager_mode else self.cleaned_data['role']
         user.job_title = self.cleaned_data.get('job_title', '')
-        user.is_staff = user.role == Role.ADMIN
-        user.is_superuser = user.role == Role.ADMIN
+        user.is_staff = False
+        user.is_superuser = False
         if commit:
             user.save()
         return user
@@ -115,8 +229,8 @@ class AdminUserEditForm(forms.ModelForm):
 
     def save(self, commit=True):
         user = super().save(commit=False)
-        user.is_staff = user.role == Role.ADMIN
-        user.is_superuser = user.role == Role.ADMIN
+        user.is_staff = False
+        user.is_superuser = False
         if commit:
             user.save()
         return user
@@ -132,12 +246,6 @@ class AdminUserEditForm(forms.ModelForm):
 class LoginForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['role'] = forms.ChoiceField(
-            label='Sign in as',
-            choices=(('', 'Choose your role'), *Role.choices),
-            required=True,
-            widget=forms.Select(attrs={'class': 'form-select form-select-lg'}),
-        )
         self.fields['username'].widget.attrs.update(
             {'class': BASE_INPUT, 'placeholder': 'Username'})
         self.fields['password'].widget.attrs.update(
@@ -155,13 +263,9 @@ class LoginForm(AuthenticationForm):
     def clean(self):
         cleaned_data = super().clean()
         user = self.get_user()
-        selected_role = cleaned_data.get('role')
         if user and user.is_demo and not settings.DEBUG:
             self.user_cache = None
             self.add_error(None, 'Invalid username or password.')
-            return cleaned_data
-        if user and selected_role and user.role != selected_role:
-            self.add_error(None, 'The selected role does not match this account. Check your details and try again.')
         return cleaned_data
 
 

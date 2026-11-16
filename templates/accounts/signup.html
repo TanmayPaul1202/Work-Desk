@@ -1,126 +1,172 @@
 {% extends 'base.html' %}
-
-{% block body_class %}public-site{% endblock %}
 {% load static %}
 
-{% block title %}Create Account — WorkDesk{% endblock %}
-{% block meta_description %}Create a WorkDesk account to plan projects and coordinate team tasks.{% endblock %}
+{% block body_class %}public-site{% endblock %}
+{% block title %}Create a Workspace — WorkDesk{% endblock %}
+{% block meta_description %}Create a private WorkDesk workspace for your team.{% endblock %}
 {% block meta_robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 {% block canonical_tag %}{% endblock %}
 
 {% block body %}
-<a class="skip-link" href="#signup-form">Skip to sign up form</a>
 <main class="signup-page" id="main-content">
-    <section class="signup-brand-panel" aria-label="About WorkDesk">
-        <a href="{% url 'accounts:home' %}" class="signup-brand">
-            <span class="brand-logo"><img class="brand-logo-art" src="{% static 'img/Stylized Desk Worker with Clock.png' %}" alt=""></span>
-            <span class="brand-name">WorkDesk</span>
-        </a>
-
-        <div class="signup-brand-content">
-            <span class="signup-eyebrow"><i class="fa-solid fa-sparkles me-2"></i>One workspace. Clear progress.</span>
-            <h1>Make room for<br>great work.</h1>
-            <p class="signup-brand-copy">Bring projects, people, and priorities together. Your team’s next step is always in view.</p>
-
-            <div class="signup-board" aria-label="Kanban board preview">
-                <div class="signup-board-top">
-                    <div><span class="signup-project-icon"><i class="fa-solid fa-layer-group"></i></span><span><strong>Website refresh</strong><small>Project board</small></span></div>
-                    <span class="signup-board-menu"><i class="fa-solid fa-ellipsis"></i></span>
-                </div>
-                <div class="signup-board-columns">
-                    <div class="signup-board-column"><span class="signup-column-label"><i class="signup-dot todo"></i>To Do <small>2</small></span><div class="signup-task"><i class="fa-solid fa-grip-vertical"></i><span>Plan the next sprint<small>Product · Medium</small></span></div><div class="signup-task signup-task-short"><i class="fa-solid fa-grip-vertical"></i><span>Review project brief</span></div></div>
-                    <div class="signup-board-column"><span class="signup-column-label"><i class="signup-dot doing"></i>In Progress <small>1</small></span><div class="signup-task"><i class="fa-solid fa-grip-vertical"></i><span>Build your workspace<small>Design · High</small></span></div></div>
-                    <div class="signup-board-column"><span class="signup-column-label"><i class="signup-dot done"></i>Done <small>1</small></span><div class="signup-task signup-task-complete"><i class="fa-solid fa-circle-check"></i><span>Set team priorities</span></div></div>
-                </div>
-                <div class="signup-board-footer"><span class="signup-avatar">JD</span><span class="signup-avatar signup-avatar-alt">MK</span><span class="signup-avatar signup-avatar-last"><i class="fa-solid fa-plus"></i></span><span>Keep your team in sync</span></div>
-            </div>
-
-            <ul class="signup-benefits">
-                <li><span><i class="fa-solid fa-chart-line"></i></span><div><strong>See progress clearly</strong><small>Dashboards that keep work moving.</small></div></li>
-                <li><span><i class="fa-solid fa-shield-halved"></i></span><div><strong>Your work stays yours</strong><small>Private accounts and role-based access.</small></div></li>
-            </ul>
-        </div>
-
-        <small class="signup-copyright">&copy; {% now "Y" %} WorkDesk</small>
+    <section class="signup-brand-panel" aria-label="WorkDesk private workspace">
+        <img class="signup-illustration"
+             src="{% static 'img/WorkDesk Private Workspace Illustration.png' %}"
+             alt="WorkDesk private workspace for teams">
     </section>
 
     <section class="signup-form-panel" aria-labelledby="signup-title">
-        <div class="signup-mobile-brand">
-            <a href="{% url 'accounts:home' %}" class="signup-brand">
-                <span class="brand-logo"><img class="brand-logo-art" src="{% static 'img/Stylized Desk Worker with Clock.png' %}" alt=""></span>
-                <span class="brand-name">WorkDesk</span>
-            </a>
-        </div>
         <div class="signup-form-wrap">
             <div class="signup-form-heading">
                 <span class="signup-form-kicker">GET STARTED</span>
-                <h2 id="signup-title">Create your account</h2>
-                <p>Set up your workspace and bring your next project to life.</p>
+                <h2 id="signup-title">{% if step == 'workspace' %}Create your workspace{% else %}Set up your admin account{% endif %}</h2>
+                <p>{% if step == 'workspace' %}Start with a few details about your team.{% else %}Confirm who will administer this workspace.{% endif %}</p>
             </div>
 
-            <form method="post" class="signup-form" id="signup-form">
+            <ol class="signup-progress" aria-label="Workspace setup progress">
+                <li class="{% if step == 'workspace' %}is-current{% else %}is-complete{% endif %}" {% if step == 'workspace' %}aria-current="step"{% endif %}>
+                    <span>1</span> Workspace Details
+                </li>
+                <li class="{% if step == 'admin' %}is-current{% endif %}" {% if step == 'admin' %}aria-current="step"{% endif %}>
+                    <span>2</span> Admin Account
+                </li>
+            </ol>
+
+            {% if signup_error %}
+            <div class="alert alert-danger" role="alert">{{ signup_error }}</div>
+            {% endif %}
+
+            {% if step == 'workspace' %}
+            <form method="post" class="signup-form" id="workspace-details-form"
+                  data-slug-check-url="{% url 'accounts:signup_slug_availability' %}"
+                  data-workspace-url-prefix="{{ workspace_url_prefix }}"
+                  data-suggest-timezone="{{ suggest_timezone|yesno:'true,false' }}">
                 {% csrf_token %}
-                {% if form.non_field_errors %}
-                <div class="alert alert-danger signup-form-errors" role="alert">
-                    {% for error in form.non_field_errors %}<div><i class="fa-solid fa-circle-exclamation me-2"></i>{{ error }}</div>{% endfor %}
+                <input type="hidden" name="step" value="workspace">
+                {% if workspace_form.non_field_errors %}
+                <div class="alert alert-danger" role="alert">{{ workspace_form.non_field_errors }}</div>
+                {% endif %}
+                <div class="mb-3">
+                    <label class="form-label" for="{{ workspace_form.organization_name.id_for_label }}">Workspace name <span aria-hidden="true">*</span></label>
+                    {{ workspace_form.organization_name }}
+                    {% for error in workspace_form.organization_name.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="{{ workspace_form.organization_slug.id_for_label }}">Workspace URL <span aria-hidden="true">*</span></label>
+                    <div class="input-group">
+                        <span class="input-group-text signup-url-prefix">{{ workspace_url_host }}/w/</span>
+                        {{ workspace_form.organization_slug }}
+                    </div>
+                    <div class="signup-url-preview" aria-live="polite">
+                        <span data-workspace-url>{{ workspace_url_prefix }}{{ workspace_form.organization_slug.value|default:'your-workspace' }}/</span>
+                        <span class="signup-slug-status" data-slug-status></span>
+                    </div>
+                    {% for error in workspace_form.organization_slug.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ workspace_form.organization_type.id_for_label }}">Organization type <span aria-hidden="true">*</span></label>
+                        {{ workspace_form.organization_type }}
+                        {% for error in workspace_form.organization_type.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ workspace_form.team_size.id_for_label }}">Team size <span aria-hidden="true">*</span></label>
+                        {{ workspace_form.team_size }}
+                        {% for error in workspace_form.team_size.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ workspace_form.industry.id_for_label }}">Industry <span>(optional)</span></label>
+                        {{ workspace_form.industry }}
+                        {% for error in workspace_form.industry.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ workspace_form.timezone.id_for_label }}">Timezone <span aria-hidden="true">*</span></label>
+                        {{ workspace_form.timezone }}
+                        {% for error in workspace_form.timezone.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
+                    </div>
+                </div>
+                <button class="btn btn-brand btn-lg w-100 signup-submit" type="submit">
+                    Continue <i class="fa-solid fa-arrow-right ms-2"></i>
+                </button>
+            </form>
+            {% else %}
+            <div class="signup-workspace-summary">
+                <span class="small text-muted">Creating workspace</span>
+                <strong>{{ workspace_data.organization_name }}</strong>
+                <span class="small text-muted">{{ workspace_url_prefix }}{{ workspace_data.organization_slug }}/</span>
+            </div>
+            <form method="post" class="signup-form" id="admin-account-form">
+                {% csrf_token %}
+                <input type="hidden" name="step" value="admin">
+                {% if admin_form.non_field_errors %}
+                <div class="alert alert-danger" role="alert">
+                    {% for error in admin_form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
                 </div>
                 {% endif %}
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label" for="{{ form.first_name.id_for_label }}">First name</label>
-                        {{ form.first_name }}
-                        {% for e in form.first_name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                        <label class="form-label" for="{{ admin_form.first_name.id_for_label }}">First name <span aria-hidden="true">*</span></label>
+                        {{ admin_form.first_name }}
+                        {% for error in admin_form.first_name.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label" for="{{ form.last_name.id_for_label }}">Last name</label>
-                        {{ form.last_name }}
-                        {% for e in form.last_name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                        <label class="form-label" for="{{ admin_form.last_name.id_for_label }}">Last name <span aria-hidden="true">*</span></label>
+                        {{ admin_form.last_name }}
+                        {% for error in admin_form.last_name.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label" for="{{ form.username.id_for_label }}">Username</label>
-                        {{ form.username }}
-                        {% for e in form.username.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                        <label class="form-label" for="{{ admin_form.email.id_for_label }}">Email address <span aria-hidden="true">*</span></label>
+                        {{ admin_form.email }}
+                        {% for error in admin_form.email.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label" for="{{ form.email.id_for_label }}">Email address</label>
-                        {{ form.email }}
-                        {% for e in form.email.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                        <label class="form-label" for="{{ admin_form.username.id_for_label }}">Username <span>(optional)</span></label>
+                        {{ admin_form.username }}
+                        {% for error in admin_form.username.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="{{ admin_form.job_title.id_for_label }}">Job title <span>(optional)</span></label>
+                        {{ admin_form.job_title }}
+                        {% for error in admin_form.job_title.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label" for="{{ form.job_title.id_for_label }}">Job title <span>(optional)</span></label>
-                        {{ form.job_title }}
-                        {% for e in form.job_title.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label" for="{{ form.password1.id_for_label }}">Password</label>
+                        <label class="form-label" for="{{ admin_form.password1.id_for_label }}">Password <span aria-hidden="true">*</span></label>
                         <div class="signup-password-field">
-                            {{ form.password1 }}
-                            <button class="signup-password-toggle" type="button" data-password-toggle="{{ form.password1.id_for_label }}" aria-label="Show password" aria-pressed="false"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
+                            {{ admin_form.password1 }}
+                            <button class="signup-password-toggle" type="button" data-password-toggle="{{ admin_form.password1.id_for_label }}" aria-label="Show password" aria-pressed="false"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
                         </div>
-                        {% for e in form.password1.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                        {% for error in admin_form.password1.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label" for="{{ form.password2.id_for_label }}">Confirm password</label>
+                        <label class="form-label" for="{{ admin_form.password2.id_for_label }}">Confirm password <span aria-hidden="true">*</span></label>
                         <div class="signup-password-field">
-                            {{ form.password2 }}
-                            <button class="signup-password-toggle" type="button" data-password-toggle="{{ form.password2.id_for_label }}" aria-label="Show password" aria-pressed="false"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
+                            {{ admin_form.password2 }}
+                            <button class="signup-password-toggle" type="button" data-password-toggle="{{ admin_form.password2.id_for_label }}" aria-label="Show password" aria-pressed="false"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
                         </div>
-                        {% for e in form.password2.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                        {% for error in admin_form.password2.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
                     </div>
                 </div>
-                <div class="form-check signup-legal-check my-3">
-                    {{ form.accept_legal }}
-                    <label class="form-check-label" for="{{ form.accept_legal.id_for_label }}">I agree to the <a href="{% url 'accounts:terms' %}" target="_blank" rel="noopener noreferrer">Terms of Service</a> and confirm I have read the <a href="{% url 'accounts:privacy_policy' %}" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</label>
-                    {% for error in form.accept_legal.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
+                <div class="form-check my-3">
+                    {{ admin_form.accept_legal }}
+                    <label class="form-check-label" for="{{ admin_form.accept_legal.id_for_label }}">
+                        I agree to the <a href="{% url 'accounts:terms' %}" target="_blank" rel="noopener noreferrer">Terms of Service</a>
+                        and have read the <a href="{% url 'accounts:privacy_policy' %}" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
+                    </label>
+                    {% for error in admin_form.accept_legal.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
                 </div>
-                {% if form.password1.help_text %}
-                <div class="form-text signup-password-help"><i class="fa-solid fa-circle-info"></i><span>Use 8+ characters with a mix of letters and numbers.</span></div>
-                {% endif %}
-                <button class="btn btn-brand btn-lg w-100 signup-submit" type="submit"><i class="fa-solid fa-user-plus me-2"></i>Create account</button>
+                <div class="signup-form-actions">
+                    <button class="btn btn-outline-secondary" type="submit" name="action" value="back">
+                        <i class="fa-solid fa-arrow-left me-2"></i>Back
+                    </button>
+                    <button class="btn btn-brand signup-submit" type="submit">
+                        <i class="fa-solid fa-check me-2"></i>Create Workspace
+                    </button>
+                </div>
             </form>
+            {% endif %}
 
-            <p class="signup-login-prompt">Already have an account? <a href="{% url 'accounts:login' %}">Log in <i class="fa-solid fa-arrow-right ms-1"></i></a></p>
-            <p class="signup-security-note"><i class="fa-solid fa-lock me-1"></i>Passwords are stored as hashes and never shown in plain text.</p>
+            <p class="signup-login-prompt">Already have an account? <a href="{% url 'accounts:login' %}">Sign in</a></p>
+            <p class="signup-security-note"><i class="fa-solid fa-lock me-1"></i>Your password is handled by Supabase Auth and is never stored in WorkDesk.</p>
         </div>
     </section>
 </main>
@@ -130,24 +176,98 @@
 <script>
     document.querySelectorAll('[data-password-toggle]').forEach(function (button) {
         button.addEventListener('click', function () {
-            const input = document.getElementById(button.dataset.passwordToggle);
-            if (!input) return;
-            const show = input.type === 'password';
-            input.type = show ? 'text' : 'password';
-            button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-            button.setAttribute('aria-pressed', String(show));
-            button.innerHTML = show
-                ? '<i class="fa-regular fa-eye-slash" aria-hidden="true"></i>'
-                : '<i class="fa-regular fa-eye" aria-hidden="true"></i>';
+            var input = document.getElementById(button.dataset.passwordToggle);
+            var showing = input.type === 'password';
+            input.type = showing ? 'text' : 'password';
+            button.setAttribute('aria-label', showing ? 'Hide password' : 'Show password');
+            button.setAttribute('aria-pressed', String(showing));
         });
     });
 
-    document.getElementById('signup-form')?.addEventListener('submit', function () {
-        const button = this.querySelector('button[type="submit"]');
-        if (!button) return;
-        button.disabled = true;
-        button.setAttribute('aria-busy', 'true');
-        button.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Creating account…';
-    });
+    var workspaceForm = document.getElementById('workspace-details-form');
+    if (workspaceForm) {
+        var nameInput = document.getElementById('id_organization_name');
+        var slugInput = document.getElementById('id_organization_slug');
+        var urlPreview = document.querySelector('[data-workspace-url]');
+        var slugStatus = document.querySelector('[data-slug-status]');
+        var timezoneInput = document.getElementById('id_timezone');
+        var manuallyEdited = Boolean(slugInput.value);
+        var checkTimer;
+        var checkSequence = 0;
+
+        if (workspaceForm.dataset.suggestTimezone === 'true' && timezoneInput) {
+            var browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            if (browserTimezone && Array.from(timezoneInput.options).some(function (option) {
+                return option.value === browserTimezone;
+            })) {
+                timezoneInput.value = browserTimezone;
+            }
+        }
+        function slugifyName(value) {
+            return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+        }
+        function updatePreview() {
+            urlPreview.textContent = workspaceForm.dataset.workspaceUrlPrefix + (slugInput.value || 'your-workspace') + '/';
+        }
+        function checkSlug() {
+            var slug = slugInput.value;
+            var sequence = ++checkSequence;
+            updatePreview();
+            if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length < 3 || slug.length > 60) {
+                slugStatus.textContent = 'Use 3–60 lowercase letters, numbers, or hyphens.';
+                slugStatus.className = 'signup-slug-status is-invalid';
+                return;
+            }
+            fetch(workspaceForm.dataset.slugCheckUrl + '?slug=' + encodeURIComponent(slug), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(function (response) {
+                if (!response.ok) throw new Error('Availability check failed');
+                return response.json();
+            }).then(function (data) {
+                if (sequence !== checkSequence) return;
+                slugStatus.textContent = data.available ? 'Available' : 'Not available';
+                slugStatus.className = 'signup-slug-status ' + (data.available ? 'is-available' : 'is-invalid');
+            }).catch(function () {
+                if (sequence !== checkSequence) return;
+                slugStatus.textContent = 'Availability could not be checked. We will verify it when you continue.';
+                slugStatus.className = 'signup-slug-status';
+            });
+        }
+        function scheduleSlugCheck() {
+            clearTimeout(checkTimer);
+            checkTimer = setTimeout(checkSlug, 250);
+        }
+
+        nameInput.addEventListener('input', function () {
+            if (!manuallyEdited) {
+                slugInput.value = slugifyName(nameInput.value);
+                scheduleSlugCheck();
+            }
+        });
+        slugInput.addEventListener('input', function () {
+            manuallyEdited = true;
+            scheduleSlugCheck();
+        });
+        if (slugInput.value) checkSlug();
+        else updatePreview();
+        workspaceForm.addEventListener('submit', function () {
+            var button = workspaceForm.querySelector('button[type="submit"]');
+            button.disabled = true;
+            button.setAttribute('aria-busy', 'true');
+        });
+    }
+
+    var adminForm = document.getElementById('admin-account-form');
+    if (adminForm) {
+        adminForm.addEventListener('submit', function (event) {
+            if (event.submitter && event.submitter.name === 'action') return;
+            var button = adminForm.querySelector('button[type="submit"]:not([name="action"])');
+            if (button) {
+                button.disabled = true;
+                button.setAttribute('aria-busy', 'true');
+            }
+        });
+    }
 </script>
 {% endblock %}

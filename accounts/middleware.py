@@ -26,7 +26,6 @@ class LegalAcceptanceMiddleware:
         '/about/',
         '/login/',
         '/logout/',
-        '/signup/',
         '/privacy/',
         '/terms/',
         '/cookies/',

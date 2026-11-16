@@ -329,7 +329,9 @@ def home(request):
 
 def _member_dashboard(request):
     user = request.user
-    tasks = list(Task.objects.filter(assignee=user).select_related('project'))
+    tasks = list(Task.objects.filter(
+        assignee=user, project__organization_id=user.organization_id,
+    ).select_related('project'))
     projects_qs = _visible_projects(user).annotate(
         total=Count('tasks', distinct=True),
         completed=Count('tasks', filter=Q(tasks__status=Task.Status.DONE), distinct=True),
@@ -370,7 +372,9 @@ def _manager_dashboard(request):
     projects_qs = _visible_projects(user).distinct()
     projects = list(projects_qs)
     project_ids = [project.pk for project in projects]
-    members = list(User.objects.filter(role=Role.MEMBER).filter(
+    members = list(User.objects.filter(
+        organization_id=user.organization_id, role=Role.MEMBER,
+    ).filter(
         Q(projects__in=projects) | Q(assigned_tasks__project_id__in=project_ids)
     ).distinct().order_by('first_name', 'username'))
     team_perf = []
@@ -439,22 +443,36 @@ def _manager_dashboard(request):
 
 
 def _admin_dashboard(request):
-    tasks = list(Task.objects.all().select_related('project', 'assignee'))
-    projects_qs = Project.objects.all()
-    users_qs = User.objects.all()
+    organization_id = request.user.organization_id
+    organization = request.user.organization
+    tasks = list(Task.objects.filter(
+        project__organization_id=organization_id,
+    ).select_related('project', 'assignee'))
+    projects_qs = Project.objects.filter(organization_id=organization_id)
+    users_qs = User.objects.filter(organization_id=organization_id)
     user_count = users_qs.count()
     active_tasks = sum(task.status != Task.Status.DONE for task in tasks)
     completed_tasks = sum(task.status == Task.Status.DONE for task in tasks)
     ctx = _dashboard_context(
         request, tasks, projects_qs,
-        scope_label='Admin Control Center',
-        subtitle='System-wide overview of users, projects and tasks.',
+        scope_label='Workspace Control Center',
+        subtitle='A workspace-wide overview of users, projects and tasks.',
         can_add=True,
-        activity_qs=Activity.objects.select_related('actor', 'task'),
+        activity_qs=Activity.objects.filter(
+            actor__organization_id=organization_id,
+        ).filter(
+            Q(project__isnull=True) | Q(project__organization_id=organization_id),
+        ).filter(
+            Q(task__isnull=True) | Q(task__project__organization_id=organization_id),
+        ).select_related('actor', 'task'),
         extra={
             'team_size': user_count,
             'project_count': projects_qs.count(),
             'user_count': user_count,
+            'plan': organization.get_plan_display(),
+            'seat_limit': organization.seat_limit,
+            'seats_used': user_count,
+            'seats_remaining': organization.seats_remaining,
             'users': users_qs.order_by('-date_joined')[:10],
             'role_counts': {
                 'admins': users_qs.filter(role=Role.ADMIN).count(),
@@ -466,7 +484,7 @@ def _admin_dashboard(request):
     )
     ctx['kpis'] = _role_kpis([
         ('Total Users', user_count, 'fa-users', '#e11d48', 'all roles'),
-        ('Projects', projects_qs.count(), 'fa-diagram-project', BLUE, 'across WorkDesk'),
+        ('Projects', projects_qs.count(), 'fa-diagram-project', BLUE, 'in your workspace'),
         ('Open Tasks', active_tasks, 'fa-list-check', '#f59e0b', 'in progress or queued'),
         ('Completed', completed_tasks, 'fa-circle-check', '#22c55e', 'all time'),
     ])

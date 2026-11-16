@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.views import LoginView, LogoutView, redirect_to_login
 from django.conf import settings
 from django.core.paginator import Paginator
 from django.core.mail import EmailMessage
@@ -12,16 +12,29 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.utils.html import strip_tags
+from django.http import Http404, JsonResponse
+from django.urls import reverse
+from django.utils.text import slugify
+from urllib.parse import urlencode
 from datetime import timedelta
+import hashlib
 import logging
-from django.views.decorators.http import require_POST
+import secrets
+import uuid
+from django.views.decorators.http import require_GET, require_POST
 
 from tasks.models import Task
 
-from .forms import (AdminUserCreateForm, AdminUserEditForm, ContactForm, LoginForm,
+from .forms import (AdminUserEditForm, ContactForm, LoginForm,
                     LEGAL_POLICY_VERSION, PolicyAcceptanceForm,
-                    PrivacyRequestForm, ProfileForm, SignUpForm)
-from .models import ContactRateLimit, PrivacyRequest, RateLimitAttempt, Role, User
+                    PrivacyRequestForm, ProfileForm, UserCreateForm,
+                    organization_seat_limit_message,
+                    WorkspaceAdminForm, WorkspaceDetailsForm)
+from .models import (
+    ContactRateLimit, Organization, PendingWorkspaceSignup, PrivacyRequest,
+    RateLimitAttempt, Role, User,
+)
+from . import supabase_auth
 
 logger = logging.getLogger(__name__)
 
@@ -178,7 +191,40 @@ class AppLoginView(LoginView):
             self._rate_blocked = True
             messages.error(request, 'Too many sign-in attempts. Please wait 15 minutes and try again.')
             return self.form_invalid(self.get_form())
-        return super().post(request, *args, **kwargs)
+        identifier = request.POST.get('username', '').strip()
+        password = request.POST.get('password', '')
+        supabase_user = User.objects.filter(
+            supabase_auth_id__isnull=False,
+        ).filter(
+            Q(username__iexact=identifier) | Q(email__iexact=identifier),
+        ).first() if identifier and password else None
+        if not supabase_user:
+            return super().post(request, *args, **kwargs)
+
+        form = self.get_form()
+        if form.is_valid():
+            return self.form_valid(form)
+        try:
+            result = supabase_auth.sign_in_with_password(supabase_user.email, password)
+        except supabase_auth.SupabaseAuthError as error:
+            form.add_error(None, error.public_message)
+            return self.form_invalid(form)
+        provider_user = result.get('user') or {}
+        if (str(provider_user.get('id')) != str(supabase_user.supabase_auth_id)
+                or (provider_user.get('email') or '').casefold() != supabase_user.email.casefold()):
+            form.add_error(None, 'We could not verify this account. Please try again.')
+            return self.form_invalid(form)
+        if not (provider_user.get('email_confirmed_at') or provider_user.get('confirmed_at')):
+            form.add_error(None, 'Verify your email address before signing in.')
+            return self.form_invalid(form)
+        RateLimitAttempt.objects.filter(
+            scope='login', ip_digest=self._rate_limit_digest,
+        ).delete()
+        login(
+            request, supabase_user,
+            backend='django.contrib.auth.backends.ModelBackend',
+        )
+        return redirect(self.get_success_url())
 
     def form_invalid(self, form):
         # Count failed credential checks, not merely missing/invalid form fields.
@@ -215,41 +261,348 @@ class AppLogoutView(LogoutView):
 def signup(request):
     if request.user.is_authenticated:
         return redirect('dashboard:home')
-    if request.method == 'POST':
-        if not _record_limited_request(
-            request, 'signup', limit=10, window=timedelta(hours=1),
+    workspace_data = request.session.get('workspace_signup_details')
+    step = 'admin' if workspace_data else 'workspace'
+    if request.method != 'POST':
+        return _render_signup(request, step=step)
+
+    reserved_slug = _pending_workspace_slug_for_request(request)
+    if request.POST.get('step') == 'workspace':
+        workspace_form = WorkspaceDetailsForm(
+            request.POST, reserved_slug=reserved_slug,
+        )
+        if workspace_form.is_valid():
+            request.session['workspace_signup_details'] = workspace_form.cleaned_data
+            return _render_signup(
+                request, step='admin', workspace_data=workspace_form.cleaned_data,
+            )
+        return _render_signup(
+            request, step='workspace', workspace_form=workspace_form,
+        )
+
+    if request.POST.get('action') == 'back':
+        return _render_signup(request, step='workspace', workspace_data=workspace_data)
+
+    if not workspace_data:
+        return redirect('accounts:signup')
+
+    if not _record_limited_request(
+        request, 'signup', limit=5, window=timedelta(hours=1),
+    ):
+        return _render_signup(
+            request, step='admin', workspace_data=workspace_data, status=429,
+            error='Too many workspace attempts. Please try again later.',
+        )
+
+    workspace_form = WorkspaceDetailsForm(
+        workspace_data, reserved_slug=reserved_slug,
+    )
+    if not workspace_form.is_valid():
+        request.session.pop('workspace_signup_details', None)
+        return _render_signup(
+            request, step='workspace', workspace_form=workspace_form,
+        )
+
+    form = WorkspaceAdminForm(request.POST)
+    if not form.is_valid():
+        return _render_signup(
+            request, step='admin', admin_form=form, workspace_data=workspace_data,
+        )
+
+    if not settings.DEBUG and not settings.PUBLIC_BASE_URL:
+        return _render_signup(
+            request, step='admin', admin_form=form, workspace_data=workspace_data,
+            error='Workspace email verification is not configured. Please try again later.',
+            status=503,
+        )
+
+    now = timezone.now()
+    PendingWorkspaceSignup.objects.filter(expires_at__lte=now).delete()
+    signup_token = request.session.get('pending_workspace_signup_token')
+    pending = None
+    if signup_token:
+        token_digest = hashlib.sha256(signup_token.encode('utf-8')).hexdigest()
+        pending = PendingWorkspaceSignup.objects.filter(
+            token_digest=token_digest,
+            consumed_at__isnull=True,
+            expires_at__gt=now,
+        ).first()
+        if pending and (
+            pending.email.casefold() != form.cleaned_data['email'].casefold()
+            or pending.organization_slug != workspace_data['organization_slug']
         ):
-            messages.error(request, 'Too many account attempts. Please try again later.')
-            form = SignUpForm(request.POST)
-            return render(request, 'accounts/signup.html', {'form': form}, status=429)
-        form = SignUpForm(request.POST)
-        if form.is_valid():
-            try:
-                with transaction.atomic():
-                    user = form.save()
-            except IntegrityError:
-                username = form.cleaned_data['username']
-                email = form.cleaned_data['email']
-                if User.objects.filter(username__iexact=username).exists():
-                    form.add_error('username', 'That username is already in use. Please choose another one.')
-                elif User.objects.filter(email__iexact=email).exists():
-                    form.add_error('email', 'An account with this email already exists.')
-                else:
-                    form.add_error(None, 'We couldn’t create your account just now. Please try again.')
-            else:
-                login(request, user)
-                messages.success(request, f'Account created successfully. Welcome to WorkDesk, {user.display_name}!')
-                return redirect('dashboard:home')
-        for field_name in form.errors:
-            if field_name in form.fields:
-                widget = form.fields[field_name].widget
-                existing_classes = widget.attrs.get('class', '')
-                if 'is-invalid' not in existing_classes.split():
-                    widget.attrs['class'] = f'{existing_classes} is-invalid'.strip()
-                widget.attrs['aria-invalid'] = 'true'
-    else:
-        form = SignUpForm()
-    return render(request, 'accounts/signup.html', {'form': form})
+            pending.delete()
+            pending = None
+            signup_token = None
+
+    if pending is None:
+        signup_token = secrets.token_urlsafe(32)
+        try:
+            pending = PendingWorkspaceSignup.objects.create(
+                token_digest=hashlib.sha256(signup_token.encode('utf-8')).hexdigest(),
+                organization_name=workspace_data['organization_name'],
+                organization_slug=workspace_data['organization_slug'],
+                organization_type=workspace_data['organization_type'],
+                team_size=workspace_data['team_size'],
+                industry=workspace_data['industry'],
+                timezone=workspace_data['timezone'],
+                first_name=form.cleaned_data['first_name'],
+                last_name=form.cleaned_data['last_name'],
+                email=form.cleaned_data['email'],
+                username=form.cleaned_data['username'],
+                job_title=form.cleaned_data['job_title'],
+                legal_acceptance_version=LEGAL_POLICY_VERSION,
+                expires_at=now + timedelta(hours=1),
+            )
+        except IntegrityError:
+            if (Organization.objects.filter(
+                    slug=workspace_data['organization_slug'],
+            ).exists() or PendingWorkspaceSignup.objects.filter(
+                    organization_slug=workspace_data['organization_slug'],
+            ).exists()):
+                workspace_form.add_error(
+                    'organization_slug',
+                    'That workspace URL was just reserved. Please choose another one.',
+                )
+                return _render_signup(
+                    request, step='workspace', workspace_form=workspace_form,
+                )
+            raise
+        request.session['pending_workspace_signup_token'] = signup_token
+
+    origin = settings.PUBLIC_BASE_URL or request.build_absolute_uri('/').rstrip('/')
+    redirect_url = (
+        f'{origin}{reverse("accounts:verify_signup")}?'
+        f'{urlencode({"draft": signup_token})}'
+    )
+    try:
+        result = supabase_auth.sign_up(
+            form.cleaned_data['email'],
+            form.cleaned_data['password1'],
+            redirect_to=redirect_url,
+            metadata={
+                'first_name': form.cleaned_data['first_name'],
+                'last_name': form.cleaned_data['last_name'],
+                'username': form.cleaned_data['username'],
+                'job_title': form.cleaned_data['job_title'],
+            },
+        )
+    except supabase_auth.SupabaseAuthError as error:
+        return _render_signup(
+            request,
+            step='admin',
+            admin_form=form,
+            workspace_data=workspace_data,
+            error=error.public_message,
+        )
+
+    provider_user = result.get('user') or result
+    if not provider_user.get('id'):
+        return _render_signup(
+            request,
+            step='admin',
+            admin_form=form,
+            workspace_data=workspace_data,
+            error='We could not confirm the sign-up response. Retry with the same details, or sign in if this email is already registered.',
+        )
+
+    request.session.pop('workspace_signup_details', None)
+    request.session.pop('pending_workspace_signup_token', None)
+    return render(request, 'accounts/signup_confirmation.html', {
+        'email': form.cleaned_data['email'],
+    })
+
+
+def _render_signup(
+    request, *, step, workspace_form=None, admin_form=None,
+    workspace_data=None, error='', status=200,
+):
+    origin = settings.PUBLIC_BASE_URL or request.build_absolute_uri('/').rstrip('/')
+    workspace_form = workspace_form or WorkspaceDetailsForm(
+        initial=workspace_data or request.session.get('workspace_signup_details'),
+    )
+    context = {
+        'step': step,
+        'workspace_form': workspace_form,
+        'admin_form': admin_form or WorkspaceAdminForm(),
+        'workspace_data': workspace_data or request.session.get('workspace_signup_details'),
+        'signup_error': error,
+        'suggest_timezone': not bool(request.POST),
+        'workspace_url_origin': origin,
+        'workspace_url_host': origin.split('://', 1)[-1],
+        'workspace_url_prefix': f'{origin}/w/',
+    }
+    return render(request, 'accounts/signup.html', context, status=status)
+
+
+def _pending_workspace_slug_for_request(request):
+    signup_token = request.session.get('pending_workspace_signup_token')
+    if not signup_token:
+        return None
+    token_digest = hashlib.sha256(signup_token.encode('utf-8')).hexdigest()
+    pending = PendingWorkspaceSignup.objects.filter(
+        token_digest=token_digest,
+        consumed_at__isnull=True,
+        expires_at__gt=timezone.now(),
+    ).only('organization_slug').first()
+    return pending.organization_slug if pending else None
+
+
+@require_GET
+def signup_slug_availability(request):
+    if not _record_limited_request(
+        request, 'slug', limit=30, window=timedelta(minutes=1),
+    ):
+        return JsonResponse({'available': False}, status=429)
+    PendingWorkspaceSignup.objects.filter(expires_at__lte=timezone.now()).delete()
+    slug = request.GET.get('slug', '').strip().lower()
+    valid_format = (
+        3 <= len(slug) <= 60
+        and all(character.isalnum() or character == '-' for character in slug)
+        and slug[0].isalnum()
+        and slug[-1].isalnum()
+        and '--' not in slug
+    )
+    reserved_slug = _pending_workspace_slug_for_request(request)
+    reservations = PendingWorkspaceSignup.objects.filter(
+        organization_slug=slug,
+    )
+    if reserved_slug:
+        reservations = reservations.exclude(organization_slug=reserved_slug)
+    available = (
+        valid_format
+        and slug == slugify(slug)
+        and not Organization.objects.filter(slug=slug).exists()
+        and not reservations.exists()
+    )
+    return JsonResponse({'available': bool(available)})
+
+
+def workspace_entry(request, slug):
+    organization = get_object_or_404(Organization, slug=slug)
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+    if request.user.organization_id != organization.pk:
+        raise Http404
+    return redirect('dashboard:home')
+
+
+def verify_workspace_signup(request):
+    if request.method == 'POST' and not _record_limited_request(
+        request, 'verify', limit=10, window=timedelta(minutes=15),
+    ):
+        return render(
+            request, 'accounts/signup_verification.html',
+            {'verification_error': 'Too many verification attempts. Please wait and try again.'},
+            status=429,
+        )
+    draft_token = request.GET.get('draft') if request.method == 'GET' else request.POST.get('draft')
+    if not draft_token or len(draft_token) > 128:
+        return render(
+            request, 'accounts/signup_verification.html',
+            {'verification_error': 'This verification link is invalid or has expired.'},
+            status=400,
+        )
+    token_digest = hashlib.sha256(draft_token.encode('utf-8')).hexdigest()
+    pending = PendingWorkspaceSignup.objects.filter(
+        token_digest=token_digest,
+        consumed_at__isnull=True,
+        expires_at__gt=timezone.now(),
+    ).first()
+    if pending is None:
+        return render(
+            request, 'accounts/signup_verification.html',
+            {'verification_error': 'This verification link is invalid or has expired.'},
+            status=400,
+        )
+    if request.method == 'GET':
+        return render(request, 'accounts/signup_verification.html', {
+            'draft_token': draft_token,
+        })
+
+    access_token = request.POST.get('access_token', '')
+    if not access_token or len(access_token) > 8192:
+        return render(request, 'accounts/signup_verification.html', {
+            'draft_token': draft_token,
+            'verification_error': 'Email verification could not be completed. Open the link from your email again.',
+        }, status=400)
+    try:
+        provider_user = supabase_auth.get_user(access_token)
+    except supabase_auth.SupabaseAuthError:
+        return render(request, 'accounts/signup_verification.html', {
+            'draft_token': draft_token,
+            'verification_error': 'Email verification could not be completed. Open the link from your email again.',
+        }, status=400)
+
+    confirmed_at = provider_user.get('email_confirmed_at') or provider_user.get('confirmed_at')
+    if (not confirmed_at
+            or (provider_user.get('email') or '').casefold() != pending.email.casefold()):
+        return render(request, 'accounts/signup_verification.html', {
+            'draft_token': draft_token,
+            'verification_error': 'This email address is not verified for this workspace signup.',
+        }, status=400)
+    try:
+        auth_id = uuid.UUID(str(provider_user.get('id')))
+    except (ValueError, TypeError, AttributeError):
+        return render(request, 'accounts/signup_verification.html', {
+            'draft_token': draft_token,
+            'verification_error': 'Email verification could not be completed. Please contact support.',
+        }, status=400)
+
+    try:
+        with transaction.atomic():
+            pending = PendingWorkspaceSignup.objects.select_for_update().get(
+                token_digest=token_digest,
+                consumed_at__isnull=True,
+                expires_at__gt=timezone.now(),
+            )
+            if User.objects.filter(
+                Q(email__iexact=pending.email) | Q(supabase_auth_id=auth_id),
+            ).exists():
+                raise IntegrityError('The account is already linked.')
+            username = pending.username or (
+                f'{slugify(pending.email.split("@", 1)[0])[:138] or "user"}-'
+                f'{secrets.token_hex(3)}'
+            )
+            organization = Organization.objects.create(
+                name=pending.organization_name,
+                slug=pending.organization_slug,
+                organization_type=pending.organization_type,
+                team_size=pending.team_size,
+                industry=pending.industry,
+                timezone=pending.timezone,
+            )
+            user = User(
+                username=username,
+                email=pending.email,
+                first_name=pending.first_name,
+                last_name=pending.last_name,
+                organization=organization,
+                supabase_auth_id=auth_id,
+                role=Role.ADMIN,
+                job_title=pending.job_title,
+                is_staff=False,
+                is_superuser=False,
+                legal_acceptance_at=pending.created_at,
+                legal_acceptance_version=pending.legal_acceptance_version,
+            )
+            user.set_unusable_password()
+            user.save()
+            pending.consumed_at = timezone.now()
+            pending.save(update_fields=['consumed_at'])
+    except (IntegrityError, PendingWorkspaceSignup.DoesNotExist):
+        return render(request, 'accounts/signup_verification.html', {
+            'draft_token': draft_token,
+            'verification_error': 'This workspace signup could not be completed. The account or workspace URL may already exist.',
+        }, status=409)
+
+    login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+    request.session.pop('pending_workspace_signup_token', None)
+    messages.success(
+        request,
+        f'Workspace created successfully. Welcome to WorkDesk, {user.display_name}!',
+    )
+    return redirect('dashboard:home')
 
 
 @login_required
@@ -262,7 +615,10 @@ def profile(request):
             return redirect('accounts:profile')
     else:
         form = ProfileForm(instance=request.user)
-    assigned = Task.objects.filter(assignee=request.user)
+    assigned = Task.objects.filter(
+        assignee=request.user,
+        project__organization_id=request.user.organization_id,
+    )
     ctx = {
         'form': form,
         'assigned_count': assigned.count(),
@@ -283,8 +639,19 @@ def _admin_only(request):
     return None
 
 
+def _admin_or_manager_only(request):
+    if not (request.user.is_admin() or request.user.is_manager()):
+        messages.error(request, 'Only administrators and managers can create accounts.')
+        return redirect('dashboard:home')
+    return None
+
+
 def _another_active_admin_exists(excluding_user):
-    return User.objects.filter(role=Role.ADMIN, is_active=True).exclude(pk=excluding_user.pk).exists()
+    return User.objects.filter(
+        organization_id=excluding_user.organization_id,
+        role=Role.ADMIN,
+        is_active=True,
+    ).exclude(pk=excluding_user.pk).exists()
 
 
 @login_required
@@ -301,7 +668,7 @@ def user_list(request):
     if status not in {'active', 'inactive'}:
         status = ''
 
-    users = User.objects.all().annotate(
+    users = User.objects.filter(organization=request.user.organization).annotate(
         assigned_total=Count('assigned_tasks', distinct=True),
         assigned_done=Count('assigned_tasks', filter=Q(assigned_tasks__status=Task.Status.DONE), distinct=True),
     ).order_by('-is_active', 'role', 'first_name', 'username')
@@ -319,18 +686,23 @@ def user_list(request):
         users = users.filter(is_active=False)
 
     page_obj = Paginator(users, 25).get_page(request.GET.get('page'))
-    total = User.objects.count()
+    workspace_users = User.objects.filter(organization=request.user.organization)
+    total = workspace_users.count()
     stats = {
         'total': total,
-        'active': User.objects.filter(is_active=True).count(),
-        'admins': User.objects.filter(role=Role.ADMIN).count(),
-        'managers': User.objects.filter(role=Role.MANAGER).count(),
-        'members': User.objects.filter(role=Role.MEMBER).count(),
+        'active': workspace_users.filter(is_active=True).count(),
+        'admins': workspace_users.filter(role=Role.ADMIN).count(),
+        'managers': workspace_users.filter(role=Role.MANAGER).count(),
+        'members': workspace_users.filter(role=Role.MEMBER).count(),
     }
     ctx = {
         'users': page_obj.object_list,
         'page_obj': page_obj,
         'stats': stats,
+        'plan': request.user.organization.get_plan_display(),
+        'seat_limit': request.user.organization.seat_limit,
+        'seats_remaining': request.user.organization.seats_remaining,
+        'can_add_user': request.user.organization.can_add_user,
         'roles': Role.choices,
         'filters': {'q': q, 'role': role, 'status': status},
     }
@@ -339,27 +711,53 @@ def user_list(request):
 
 @login_required
 def user_create(request):
-    guard = _admin_only(request)
+    manager_mode = request.user.is_manager()
+    guard = _admin_or_manager_only(request)
     if guard:
         return guard
     if request.method == 'POST':
-        form = AdminUserCreateForm(request.POST)
+        form = UserCreateForm(
+            request.POST, manager_mode=manager_mode,
+            organization=request.user.organization,
+        )
         if form.is_valid():
+            user = None
             try:
                 with transaction.atomic():
-                    user = form.save()
+                    organization = Organization.objects.select_for_update().get(
+                        pk=request.user.organization_id,
+                    )
+                    if not organization.can_add_user:
+                        form.add_error(
+                            None, organization_seat_limit_message(organization),
+                        )
+                    else:
+                        user = form.save(organization=organization)
             except IntegrityError:
                 if User.objects.filter(email__iexact=form.cleaned_data['email']).exists():
                     form.add_error('email', 'An account with this email already exists.')
-                else:
+                elif User.objects.filter(username__iexact=form.cleaned_data['username']).exists():
                     form.add_error('username', 'An account with this username already exists.')
+                else:
+                    raise
             else:
-                messages.success(request, f'User “{user.display_name}” created successfully.')
-                return redirect('accounts:user_list')
+                if user is not None:
+                    messages.success(request, f'User “{user.display_name}” created successfully.')
+                    return redirect('dashboard:home' if manager_mode else 'accounts:user_list')
     else:
-        form = AdminUserCreateForm()
+        form = UserCreateForm(
+            manager_mode=manager_mode, organization=request.user.organization,
+        )
     return render(request, 'accounts/user_form.html',
-                  {'form': form, 'mode': 'create'})
+                  {
+                      'form': form,
+                      'mode': 'create',
+                      'is_manager': manager_mode,
+                      'plan': request.user.organization.get_plan_display(),
+                      'seat_limit': request.user.organization.seat_limit,
+                      'seats_remaining': request.user.organization.seats_remaining,
+                      'can_add_user': request.user.organization.can_add_user,
+                  })
 
 
 @login_required
@@ -367,7 +765,9 @@ def user_edit(request, pk):
     guard = _admin_only(request)
     if guard:
         return guard
-    target = get_object_or_404(User, pk=pk)
+    target = get_object_or_404(
+        User, pk=pk, organization=request.user.organization,
+    )
     if request.method == 'POST':
         form = AdminUserEditForm(request.POST, instance=target)
         if form.is_valid():
@@ -402,7 +802,9 @@ def user_toggle_active(request, pk):
     guard = _admin_only(request)
     if guard:
         return guard
-    target = get_object_or_404(User, pk=pk)
+    target = get_object_or_404(
+        User, pk=pk, organization=request.user.organization,
+    )
     if target == request.user:
         messages.error(request, 'You cannot deactivate your own account.')
     elif target.role == Role.ADMIN and target.is_active and not _another_active_admin_exists(target):
@@ -422,7 +824,9 @@ def user_delete(request, pk):
     guard = _admin_only(request)
     if guard:
         return guard
-    target = get_object_or_404(User, pk=pk)
+    target = get_object_or_404(
+        User, pk=pk, organization=request.user.organization,
+    )
     if target == request.user:
         messages.error(request, 'You cannot delete your own account.')
     elif target.role == Role.ADMIN and target.is_active and not _another_active_admin_exists(target):
@@ -446,7 +850,11 @@ def privacy_requests_admin(request):
     guard = _admin_only(request)
     if guard:
         return guard
-    requests_page = Paginator(PrivacyRequest.objects.select_related('user'), 25).get_page(
+    requests_page = Paginator(
+        PrivacyRequest.objects.filter(user__organization=request.user.organization)
+        .select_related('user'),
+        25,
+    ).get_page(
         request.GET.get('page')
     )
     return render(request, 'legal/privacy_requests_admin.html', {
@@ -461,7 +869,9 @@ def privacy_request_update(request, pk):
     guard = _admin_only(request)
     if guard:
         return guard
-    item = get_object_or_404(PrivacyRequest, pk=pk)
+    item = get_object_or_404(
+        PrivacyRequest, pk=pk, user__organization=request.user.organization,
+    )
     status = request.POST.get('status')
     if status not in dict(PrivacyRequest.Status.choices):
         messages.error(request, 'Choose a valid request status.')

@@ -16,7 +16,7 @@
             <span class="brand-logo"><img class="brand-logo-art" src="{% static 'img/Stylized Desk Worker with Clock.png' %}" alt=""></span>
             <span><span class="brand-name d-block">WorkDesk</span><small class="brand-tagline">Work, in motion.</small></span>
         </a>
-        <div class="role-chip"><i class="fa-solid {{ theme.icon }}"></i> {{ theme.label }} Workspace</div>
+        <div class="role-chip" title="{{ request.user.organization.name }}"><i class="fa-solid {{ theme.icon }}"></i> {{ request.user.organization.name }}</div>
 
         <nav class="side-nav">
             {% if user.is_admin %}
@@ -27,7 +27,6 @@
             <div class="nav-section">Administration</div>
             <a class="side-link {% if url == 'user_list' or url == 'user_create' or url == 'user_edit' %}active{% endif %}" href="{% url 'accounts:user_list' %}"><i class="fa-solid fa-users-gear"></i> User Management</a>
             <a class="side-link {% if url == 'privacy_requests_admin' %}active{% endif %}" href="{% url 'accounts:privacy_requests_admin' %}"><i class="fa-solid fa-shield-heart"></i> Privacy Requests</a>
-            {% if supabase_dashboard_url %}<a class="side-link" href="{{ supabase_dashboard_url }}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-database"></i> Supabase User Table</a>{% endif %}
             <a class="side-link {% if url == 'project_list' or url == 'board' or url == 'project_form' %}active{% endif %}" href="{% url 'tasks:project_list' %}"><i class="fa-solid fa-diagram-project"></i> All Projects</a>
             <a class="side-link {% if url == 'task_list' or url == 'detail' or url == 'task_form' %}active{% endif %}" href="{% url 'tasks:task_list' %}"><i class="fa-solid fa-list-check"></i> All Tasks</a>
 
@@ -44,6 +43,7 @@
             <a class="side-link {% if ns == 'dashboard' %}active{% endif %}" href="{% url 'dashboard:home' %}"><i class="fa-solid fa-gauge-high"></i> Team Dashboard</a>
 
             <div class="nav-section">Manage</div>
+            <a class="side-link {% if url == 'user_create' %}active{% endif %}" href="{% url 'accounts:user_create' %}"><i class="fa-solid fa-user-plus"></i> Add Team Member</a>
             <a class="side-link {% if url == 'project_list' or url == 'board' or url == 'project_form' %}active{% endif %}" href="{% url 'tasks:project_list' %}"><i class="fa-solid fa-diagram-project"></i> Projects</a>
             <a class="side-link {% if url == 'task_create' %}active{% endif %}" href="{% url 'tasks:task_create' %}"><i class="fa-solid fa-square-plus"></i> Assign Task</a>
             <a class="side-link {% if url == 'task_list' or url == 'detail' or url == 'task_form' %}active{% endif %}" href="{% url 'tasks:task_list' %}"><i class="fa-solid fa-list-check"></i> All Tasks</a>

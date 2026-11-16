@@ -28,8 +28,27 @@ class ProjectForm(forms.ModelForm):
             'due_date': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
         }
 
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+        if user is not None:
+            self.fields['members'].queryset = User.objects.filter(
+                organization_id=user.organization_id,
+            ).order_by('first_name', 'username')
+        else:
+            self.fields['members'].queryset = User.objects.none()
+
     def clean_key(self):
-        return self.cleaned_data['key'].strip().upper()
+        key = self.cleaned_data['key'].strip().upper()
+        if self.user is not None:
+            projects = Project.objects.filter(
+                organization_id=self.user.organization_id, key=key,
+            )
+            if self.instance.pk:
+                projects = projects.exclude(pk=self.instance.pk)
+            if projects.exists():
+                raise forms.ValidationError('This project key is already in use in your workspace.')
+        return key
 
     def clean_color(self):
         color = self.cleaned_data['color']
@@ -68,14 +87,19 @@ class TaskForm(forms.ModelForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['assignee'].queryset = User.objects.order_by('first_name', 'username')
+        self.fields['assignee'].queryset = User.objects.filter(
+            organization_id=user.organization_id if user is not None else None,
+        ).order_by('first_name', 'username')
         self.fields['assignee'].required = False
-        if user is not None and not user.is_admin():
+        if user is not None:
             # Validate project IDs against the user's actual project scope.
             from django.db.models import Q
-            self.fields['project'].queryset = Project.objects.filter(
-                Q(owner=user) | Q(members=user)
-            ).distinct()
+            projects = Project.objects.filter(organization_id=user.organization_id)
+            if not user.is_admin():
+                projects = projects.filter(Q(owner=user) | Q(members=user))
+            self.fields['project'].queryset = projects.distinct()
+        else:
+            self.fields['project'].queryset = Project.objects.none()
 
 
 class CommentForm(forms.ModelForm):

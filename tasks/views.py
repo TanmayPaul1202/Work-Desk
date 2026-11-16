@@ -18,17 +18,19 @@ from .models import Activity, Attachment, Project, Task, log_activity
 
 
 def _visible_projects(user):
+    projects = Project.objects.filter(organization_id=user.organization_id)
     if user.is_admin():
-        return Project.objects.all()
-    return Project.objects.filter(Q(members=user) | Q(owner=user)).distinct()
+        return projects
+    return projects.filter(Q(members=user) | Q(owner=user)).distinct()
 
 
 def _visible_tasks(user):
+    tasks = Task.objects.filter(project__organization_id=user.organization_id)
     if user.is_admin():
-        return Task.objects.all()
+        return tasks
     if user.is_manager():
-        return Task.objects.filter(project__in=_visible_projects(user)).distinct()
-    return Task.objects.filter(
+        return tasks.filter(project__in=_visible_projects(user)).distinct()
+    return tasks.filter(
         Q(project__members=user) | Q(project__owner=user) | Q(assignee=user)
     ).distinct()
 
@@ -68,11 +70,12 @@ def project_create(request):
         messages.error(request, 'Only managers and admins can create projects.')
         return redirect('tasks:project_list')
     if request.method == 'POST':
-        form = ProjectForm(request.POST)
+        form = ProjectForm(request.POST, user=request.user)
         if form.is_valid():
             with transaction.atomic():
                 project = form.save(commit=False)
                 project.owner = request.user
+                project.organization = request.user.organization
                 project.save()
                 form.save_m2m()
                 project.members.add(request.user)
@@ -81,7 +84,7 @@ def project_create(request):
             messages.success(request, f'Project “{project.name}” created.')
             return redirect('tasks:board', project.pk)
     else:
-        form = ProjectForm()
+        form = ProjectForm(user=request.user)
     return render(request, 'tasks/project_form.html', {'form': form, 'title': 'New Project'})
 
 
@@ -92,7 +95,7 @@ def project_edit(request, pk):
         messages.error(request, 'You cannot edit this project.')
         return redirect('tasks:board', project.pk)
     if request.method == 'POST':
-        form = ProjectForm(request.POST, instance=project)
+        form = ProjectForm(request.POST, instance=project, user=request.user)
         if form.is_valid():
             with transaction.atomic():
                 project = form.save()
@@ -101,7 +104,7 @@ def project_edit(request, pk):
             messages.success(request, 'Project updated.')
             return redirect('tasks:board', project.pk)
     else:
-        form = ProjectForm(instance=project)
+        form = ProjectForm(instance=project, user=request.user)
     return render(request, 'tasks/project_form.html',
                   {'form': form, 'title': f'Edit {project.name}', 'project': project})
 
@@ -368,7 +371,9 @@ def protected_media(request, path):
         return _serve_upload(attachment.file, attachment.filename, as_attachment=not inline)
 
     if path.startswith('avatars/'):
-        user = User.objects.filter(avatar=path).first()
+        user = User.objects.filter(
+            avatar=path, organization_id=request.user.organization_id,
+        ).first()
         if user:
             return _serve_upload(user.avatar, PurePosixPath(path).name, as_attachment=False)
     raise Http404

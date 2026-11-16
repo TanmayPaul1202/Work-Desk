@@ -161,7 +161,11 @@ class PublicSiteTests(TestCase):
         self.assertContains(response, 'aria-describedby="id_email-error"')
 
     def test_authenticated_workspace_pages_are_not_indexable_and_require_login(self):
-        user = get_user_model().objects.create_user(username='seo-test', password='A-long-test-password-123!')
+        from accounts.models import Organization
+        user = get_user_model().objects.create_user(
+            username='seo-test', password='A-long-test-password-123!',
+            organization=Organization.objects.create(name='SEO test workspace'),
+        )
         from django.utils import timezone
         user.legal_acceptance_at = timezone.now()
         from accounts.forms import LEGAL_POLICY_VERSION

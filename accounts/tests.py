@@ -1,27 +1,78 @@
-from django.test import TestCase, override_settings
+import hashlib
+from datetime import timedelta
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.core.management import call_command
+from unittest.mock import MagicMock, patch
+from urllib.parse import parse_qs, urlparse
+from io import BytesIO
+from urllib.error import HTTPError
 
 from tasks.models import Project, Task
-from .models import RateLimitAttempt, Role, User
+from .models import Organization, PendingWorkspaceSignup, RateLimitAttempt, Role, User
 from .forms import LEGAL_POLICY_VERSION
+from . import supabase_auth
 from django.utils import timezone
 
 
 def create_user(*args, **kwargs):
+    kwargs.setdefault(
+        'organization',
+        Organization.objects.get_or_create(name='Test workspace')[0],
+    )
     kwargs.setdefault('legal_acceptance_at', timezone.now())
     kwargs.setdefault('legal_acceptance_version', LEGAL_POLICY_VERSION)
     return User.objects.create_user(*args, **kwargs)
 
 
-class AccountSecurityTests(TestCase):
-    def test_signup_and_privacy_request_routes_are_rate_limited(self):
-        for _ in range(10):
-            self.assertEqual(self.client.post(reverse('accounts:signup'), {}).status_code, 200)
-        signup_limited = self.client.post(reverse('accounts:signup'), {})
-        self.assertEqual(signup_limited.status_code, 429)
-        self.assertEqual(RateLimitAttempt.objects.filter(scope='signup').count(), 10)
+class SupabaseAuthApiTests(SimpleTestCase):
+    @override_settings(
+        SUPABASE_URL='https://project.supabase.co',
+        SUPABASE_ANON_KEY='publishable-anon-key',
+    )
+    def test_signup_request_uses_public_key_and_verification_redirect(self):
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.read.return_value = b'{"id":"12345678-1234-5678-1234-567812345678"}'
 
+        with patch('accounts.supabase_auth.urlopen', return_value=response) as urlopen:
+            result = supabase_auth.sign_up(
+                'owner@example.com',
+                'password-only-to-supabase',
+                redirect_to='https://workdesk.example/signup/verify/?draft=opaque',
+                metadata={'first_name': 'Owner'},
+            )
+
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.get_header('Apikey'), 'publishable-anon-key')
+        self.assertIn('redirect_to=', request.full_url)
+        self.assertEqual(result['id'], '12345678-1234-5678-1234-567812345678')
+
+    @override_settings(
+        SUPABASE_URL='https://project.supabase.co',
+        SUPABASE_ANON_KEY='publishable-anon-key',
+    )
+    def test_provider_error_details_are_not_returned_to_callers(self):
+        error = HTTPError(
+            'https://project.supabase.co/auth/v1/signup',
+            500,
+            'provider error',
+            {},
+            BytesIO(b'{"message":"internal provider detail"}'),
+        )
+        with patch('accounts.supabase_auth.urlopen', side_effect=error):
+            with self.assertRaises(supabase_auth.SupabaseAuthError) as raised:
+                supabase_auth.sign_up(
+                    'owner@example.com',
+                    'password-only-to-supabase',
+                    redirect_to='https://workdesk.example/signup/verify/?draft=opaque',
+                    metadata={},
+                )
+        self.assertNotIn('internal provider detail', str(raised.exception))
+
+
+class AccountSecurityTests(TestCase):
+    def test_privacy_request_route_is_rate_limited(self):
         privacy_data = {
             'name': 'Test User', 'email': 'test@example.test',
             'kind': 'ACCESS', 'details': 'Please provide my account data.',
@@ -37,9 +88,10 @@ class AccountSecurityTests(TestCase):
     def test_demo_accounts_cannot_sign_in_when_debug_is_disabled(self):
         User.objects.create_user(
             'demo-admin', password='public-demo-password', role=Role.ADMIN, is_demo=True,
+            organization=Organization.objects.get_or_create(name='Test workspace')[0],
         )
         response = self.client.post(reverse('accounts:login'), {
-            'username': 'demo-admin', 'password': 'public-demo-password', 'role': Role.ADMIN,
+            'username': 'demo-admin', 'password': 'public-demo-password',
         })
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('_auth_user_id', self.client.session)
@@ -47,38 +99,321 @@ class AccountSecurityTests(TestCase):
     def test_login_attempts_are_rate_limited_by_a_hashed_ip(self):
         for _ in range(10):
             response = self.client.post(reverse('accounts:login'), {
-                'username': 'nobody', 'password': 'wrong-password', 'role': Role.MEMBER,
+                'username': 'nobody', 'password': 'wrong-password',
             })
             self.assertEqual(response.status_code, 200)
         self.assertEqual(RateLimitAttempt.objects.filter(scope='login').count(), 10)
         blocked = self.client.post(reverse('accounts:login'), {
-            'username': 'nobody', 'password': 'wrong-password', 'role': Role.MEMBER,
+            'username': 'nobody', 'password': 'wrong-password',
         })
         self.assertContains(blocked, 'Too many sign-in attempts', status_code=200)
         self.assertEqual(RateLimitAttempt.objects.filter(scope='login').count(), 10)
 
-    def test_public_signup_ignores_privileged_posted_role(self):
-        response = self.client.post(reverse('accounts:signup'), {
-            'username': 'newuser',
-            'first_name': 'New',
-            'last_name': 'User',
-            'email': 'new@example.com',
-            'role': Role.ADMIN,
+    @override_settings(PUBLIC_BASE_URL='https://workdesk.example')
+    def test_public_signup_creates_private_workspace_and_first_admin(self):
+        signup_url = reverse('accounts:signup')
+        self.assertEqual(self.client.get(signup_url).status_code, 200)
+
+        organization_count = Organization.objects.count()
+        workspace_response = self.client.post(signup_url, {
+            'step': 'workspace',
+            'organization_name': 'Public team',
+            'organization_slug': '',
+            'organization_type': Organization.OrganizationType.COMPANY,
+            'team_size': Organization.TeamSize.SIZE_2_10,
+            'industry': Organization.Industry.IT,
+            'timezone': 'UTC',
+        })
+        self.assertEqual(workspace_response.status_code, 200)
+        self.assertContains(workspace_response, 'Admin Account')
+        self.assertEqual(Organization.objects.count(), organization_count)
+        self.assertFalse(User.objects.exists())
+
+        with patch('accounts.views.supabase_auth.sign_up') as supabase_signup:
+            supabase_signup.return_value = {
+                'id': '12345678-1234-5678-1234-567812345678',
+            }
+            response = self.client.post(signup_url, {
+                'step': 'admin',
+                'username': '',
+                'first_name': 'Public',
+                'last_name': 'User',
+                'email': 'public@example.com',
+                'job_title': 'Owner',
+                'password1': 'A-Strong-Passphrase-531!',
+                'password2': 'A-Strong-Passphrase-531!',
+                'accept_legal': 'on',
+            })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Verify your email')
+        self.assertContains(response, 'Sign-up submitted successfully.')
+        self.assertEqual(Organization.objects.count(), organization_count)
+        self.assertFalse(User.objects.exists())
+        supabase_signup.assert_called_once()
+        self.assertEqual(
+            supabase_signup.call_args.args,
+            ('public@example.com', 'A-Strong-Passphrase-531!'),
+        )
+        self.assertEqual(
+            supabase_signup.call_args.kwargs['metadata']['first_name'], 'Public',
+        )
+        pending = PendingWorkspaceSignup.objects.get()
+        self.assertFalse(hasattr(pending, 'password'))
+        verification_url = supabase_signup.call_args.kwargs['redirect_to']
+        draft_token = parse_qs(urlparse(verification_url).query)['draft'][0]
+        verification_path = reverse('accounts:verify_signup')
+
+        with patch('accounts.views.supabase_auth.get_user') as get_user:
+            get_user.return_value = {
+                'id': '12345678-1234-5678-1234-567812345678',
+                'email': 'public@example.com',
+                'email_confirmed_at': '2026-01-01T00:00:00Z',
+            }
+            response = self.client.post(verification_path, {
+                'draft': draft_token,
+                'access_token': 'verified-access-token',
+            })
+
+        self.assertRedirects(
+            response, reverse('dashboard:home'), fetch_redirect_response=False,
+        )
+        dashboard_response = self.client.get(reverse('dashboard:home'))
+        self.assertContains(dashboard_response, 'Workspace created successfully.')
+        user = User.objects.get(email='public@example.com')
+        self.assertTrue(user.username)
+        self.assertEqual(user.organization.name, 'Public team')
+        self.assertEqual(user.organization.slug, 'public-team')
+        self.assertEqual(user.organization.organization_type, Organization.OrganizationType.COMPANY)
+        self.assertEqual(user.organization.team_size, Organization.TeamSize.SIZE_2_10)
+        self.assertEqual(user.organization.industry, Organization.Industry.IT)
+        self.assertEqual(user.organization.timezone, 'UTC')
+        self.assertEqual(user.organization.plan, Organization.Plan.FREE_20)
+        self.assertEqual(user.organization.seat_limit, 20)
+        self.assertEqual(user.organization.seats_used, 1)
+        self.assertEqual(user.role, Role.ADMIN)
+        self.assertEqual(str(user.supabase_auth_id), '12345678-1234-5678-1234-567812345678')
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+        self.assertFalse(user.has_usable_password())
+        self.assertEqual(self.client.session['_auth_user_id'], str(user.pk))
+        pending.refresh_from_db()
+        self.assertIsNotNone(pending.consumed_at)
+        repeat = self.client.post(verification_path, {
+            'draft': draft_token,
+            'access_token': 'verified-access-token',
+        })
+        self.assertEqual(repeat.status_code, 400)
+        self.assertEqual(Organization.objects.count(), organization_count + 1)
+
+    @override_settings(PUBLIC_BASE_URL='https://workdesk.example')
+    def test_workspace_signup_requires_verified_matching_email(self):
+        signup_url = reverse('accounts:signup')
+        organization_count = Organization.objects.count()
+        workspace_response = self.client.post(signup_url, {
+            'step': 'workspace',
+            'organization_name': 'Verify team',
+            'organization_slug': 'verify-team',
+            'organization_type': Organization.OrganizationType.STARTUP,
+            'team_size': Organization.TeamSize.JUST_ME,
+            'industry': '',
+            'timezone': 'UTC',
+        })
+        self.assertContains(workspace_response, 'Admin Account')
+        with patch('accounts.views.supabase_auth.sign_up') as supabase_signup:
+            supabase_signup.return_value = {'id': '12345678-1234-5678-1234-567812345678'}
+            response = self.client.post(signup_url, {
+                'step': 'admin',
+                'first_name': 'Verify',
+                'last_name': 'User',
+                'email': 'verify@example.com',
+                'username': '',
+                'job_title': '',
+                'password1': 'A-Strong-Passphrase-531!',
+                'password2': 'A-Strong-Passphrase-531!',
+                'accept_legal': 'on',
+            })
+        self.assertContains(response, 'Verify your email')
+        draft_token = parse_qs(urlparse(
+            supabase_signup.call_args.kwargs['redirect_to'],
+        ).query)['draft'][0]
+
+        with patch('accounts.views.supabase_auth.get_user') as get_user:
+            get_user.return_value = {
+                'id': '12345678-1234-5678-1234-567812345678',
+                'email': 'different@example.com',
+                'email_confirmed_at': '2026-01-01T00:00:00Z',
+            }
+            response = self.client.post(reverse('accounts:verify_signup'), {
+                'draft': draft_token,
+                'access_token': 'verified-access-token',
+            })
+
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, 'not verified', status_code=400)
+        self.assertEqual(Organization.objects.count(), organization_count)
+        self.assertFalse(User.objects.exists())
+
+    def test_workspace_slug_availability_does_not_expose_workspace_data(self):
+        Organization.objects.create(name='Existing private team', slug='existing-team')
+        signup_token = 'private-pending-token'
+        PendingWorkspaceSignup.objects.create(
+            token_digest=hashlib.sha256(signup_token.encode()).hexdigest(),
+            organization_name='Reserved workspace',
+            organization_slug='reserved-team',
+            organization_type=Organization.OrganizationType.COMPANY,
+            team_size=Organization.TeamSize.JUST_ME,
+            timezone='UTC',
+            first_name='Pending',
+            last_name='Owner',
+            email='pending@example.com',
+            legal_acceptance_version=LEGAL_POLICY_VERSION,
+            expires_at=timezone.now() + timedelta(hours=1),
+        )
+
+        available = self.client.get(
+            reverse('accounts:signup_slug_availability'), {'slug': 'new-team'},
+        )
+        unavailable = self.client.get(
+            reverse('accounts:signup_slug_availability'), {'slug': 'existing-team'},
+        )
+        reserved = self.client.get(
+            reverse('accounts:signup_slug_availability'), {'slug': 'reserved-team'},
+        )
+
+        self.assertEqual(available.json(), {'available': True})
+        self.assertEqual(unavailable.json(), {'available': False})
+        self.assertEqual(reserved.json(), {'available': False})
+        self.assertNotContains(unavailable, 'Existing private team')
+
+        session = self.client.session
+        session['pending_workspace_signup_token'] = signup_token
+        session.save()
+        own_reservation = self.client.get(
+            reverse('accounts:signup_slug_availability'), {'slug': 'reserved-team'},
+        )
+        self.assertEqual(own_reservation.json(), {'available': True})
+
+    @override_settings(PUBLIC_BASE_URL='https://workdesk.example')
+    def test_workspace_signup_retry_reuses_pending_verification_token(self):
+        signup_url = reverse('accounts:signup')
+        self.client.post(signup_url, {
+            'step': 'workspace',
+            'organization_name': 'Retry team',
+            'organization_slug': 'retry-team',
+            'organization_type': Organization.OrganizationType.COMPANY,
+            'team_size': Organization.TeamSize.JUST_ME,
+            'industry': '',
+            'timezone': 'UTC',
+        })
+        admin_data = {
+            'step': 'admin',
+            'first_name': 'Retry',
+            'last_name': 'Owner',
+            'email': 'retry@example.com',
+            'username': '',
+            'job_title': '',
             'password1': 'A-Strong-Passphrase-531!',
             'password2': 'A-Strong-Passphrase-531!',
             'accept_legal': 'on',
-        })
+        }
+        with patch(
+            'accounts.views.supabase_auth.sign_up',
+            side_effect=[
+                supabase_auth.SupabaseAuthError(
+                    'Authentication is temporarily unavailable.',
+                    retryable=True,
+                ),
+                {'id': '12345678-1234-5678-1234-567812345678'},
+            ],
+        ) as supabase_signup:
+            first_response = self.client.post(signup_url, admin_data)
+            self.assertEqual(first_response.status_code, 200)
+            self.assertContains(first_response, 'temporarily unavailable')
+            pending = PendingWorkspaceSignup.objects.get()
+            first_draft = parse_qs(urlparse(
+                supabase_signup.call_args.kwargs['redirect_to'],
+            ).query)['draft'][0]
+
+            second_response = self.client.post(signup_url, admin_data)
+
+        self.assertEqual(second_response.status_code, 200)
+        self.assertContains(second_response, 'Verify your email')
+        self.assertEqual(PendingWorkspaceSignup.objects.count(), 1)
+        second_draft = parse_qs(urlparse(
+            supabase_signup.call_args.kwargs['redirect_to'],
+        ).query)['draft'][0]
+        self.assertEqual(first_draft, second_draft)
+        pending.refresh_from_db()
+        self.assertEqual(
+            pending.token_digest,
+            hashlib.sha256(first_draft.encode()).hexdigest(),
+        )
+
+    def test_supabase_account_can_sign_in_through_existing_django_session(self):
+        auth_id = '12345678-1234-5678-1234-567812345678'
+        user = create_user(
+            'supabase-user',
+            email='supabase@example.com',
+            role=Role.ADMIN,
+            supabase_auth_id=auth_id,
+        )
+        user.set_unusable_password()
+        user.save(update_fields=['password'])
+
+        with patch('accounts.views.supabase_auth.sign_in_with_password') as sign_in:
+            sign_in.return_value = {
+                'access_token': 'access-token',
+                'user': {
+                    'id': auth_id,
+                    'email': 'supabase@example.com',
+                    'email_confirmed_at': '2026-01-01T00:00:00Z',
+                },
+            }
+            response = self.client.post(reverse('accounts:login'), {
+                'username': 'supabase@example.com',
+                'password': 'Supabase-password-123!',
+            })
 
         self.assertRedirects(response, reverse('dashboard:home'))
-        user = User.objects.get(username='newuser')
-        self.assertEqual(user.role, Role.MEMBER)
-        self.assertFalse(user.is_staff)
-        self.assertFalse(user.is_superuser)
+        self.assertEqual(self.client.session['_auth_user_id'], str(user.pk))
+        sign_in.assert_called_once_with('supabase@example.com', 'Supabase-password-123!')
 
-    def test_public_signup_form_does_not_expose_role_field(self):
-        response = self.client.get(reverse('accounts:signup'))
-        self.assertNotContains(response, '<label class="form-label">Role</label>', html=False)
-        self.assertNotContains(response, 'name="role"', html=False)
+    def test_workspace_url_resolves_only_for_its_signed_in_organization(self):
+        admin = create_user('workspace-url-admin', role=Role.ADMIN)
+        other_workspace = Organization.objects.create(name='Other URL workspace')
+        workspace_url = reverse(
+            'accounts:workspace_entry', args=[admin.organization.slug],
+        )
+
+        anonymous_response = self.client.get(workspace_url)
+        self.assertRedirects(
+            anonymous_response,
+            f'{reverse("accounts:login")}?next={workspace_url}',
+            fetch_redirect_response=False,
+        )
+        self.client.force_login(admin)
+        self.assertRedirects(
+            self.client.get(workspace_url),
+            reverse('dashboard:home'),
+        )
+        self.assertEqual(
+            self.client.get(reverse(
+                'accounts:workspace_entry', args=[other_workspace.slug],
+            )).status_code,
+            404,
+        )
+
+    def test_login_does_not_require_a_role_selection(self):
+        user = create_user('manager-login', password='safe-password', role=Role.MANAGER)
+        response = self.client.get(reverse('accounts:login'))
+        self.assertNotContains(response, 'name="role"')
+
+        response = self.client.post(reverse('accounts:login'), {
+            'username': 'manager-login', 'password': 'safe-password',
+        })
+        self.assertRedirects(response, reverse('dashboard:home'))
+        self.assertEqual(self.client.session['_auth_user_id'], str(user.pk))
 
     def test_member_cannot_open_admin_user_management(self):
         member = create_user('member', password='safe-password', role=Role.MEMBER)
@@ -87,6 +422,124 @@ class AccountSecurityTests(TestCase):
         response = self.client.get(reverse('accounts:user_list'))
 
         self.assertRedirects(response, reverse('dashboard:home'))
+        response = self.client.get(reverse('accounts:user_create'))
+        self.assertRedirects(response, reverse('dashboard:home'))
+
+    def test_manager_can_create_member_with_required_password_and_no_role_choice(self):
+        manager = create_user('manager', password='safe-password', role=Role.MANAGER)
+        self.client.force_login(manager)
+        create_url = reverse('accounts:user_create')
+
+        response = self.client.get(create_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'name="role"')
+        self.assertContains(response, 'Add a team member')
+
+        form_data = {
+            'username': 'new-member',
+            'first_name': 'New',
+            'last_name': 'Member',
+            'email': 'new-member@example.com',
+            'job_title': '',
+            'role': Role.ADMIN,
+            'password1': 'A-Strong-Passphrase-531!',
+            'password2': 'A-Strong-Passphrase-531!',
+        }
+        response = self.client.post(create_url, {**form_data, 'password1': '', 'password2': ''})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username='new-member').exists())
+
+        response = self.client.post(create_url, form_data)
+        self.assertRedirects(response, reverse('dashboard:home'))
+        member = User.objects.get(username='new-member')
+        self.assertEqual(member.role, Role.MEMBER)
+        self.assertEqual(member.organization_id, manager.organization_id)
+        self.assertTrue(member.check_password(form_data['password1']))
+        self.assertFalse(member.is_staff)
+        self.assertFalse(member.is_superuser)
+
+    def test_admin_can_create_account_with_selected_role_and_password(self):
+        admin = create_user('admin', password='safe-password', role=Role.ADMIN)
+        self.client.force_login(admin)
+        create_url = reverse('accounts:user_create')
+        response = self.client.get(create_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="role"')
+
+        response = self.client.post(create_url, {
+            'username': 'new-manager',
+            'first_name': 'New',
+            'last_name': 'Manager',
+            'email': 'new-manager@example.com',
+            'role': Role.MANAGER,
+            'job_title': '',
+            'password1': 'A-Strong-Passphrase-531!',
+            'password2': 'A-Strong-Passphrase-531!',
+        })
+
+        self.assertRedirects(response, reverse('accounts:user_list'))
+        manager = User.objects.get(username='new-manager')
+        self.assertEqual(manager.role, Role.MANAGER)
+        self.assertEqual(manager.organization_id, admin.organization_id)
+        self.assertTrue(manager.check_password('A-Strong-Passphrase-531!'))
+
+    def test_workspace_admin_cannot_list_or_edit_another_workspaces_users(self):
+        admin = create_user('workspace-admin', password='safe-password', role=Role.ADMIN)
+        other_workspace = Organization.objects.create(name='Other workspace')
+        other_user = create_user(
+            'other-workspace-user', password='safe-password', role=Role.MEMBER,
+            organization=other_workspace,
+        )
+        self.client.force_login(admin)
+
+        response = self.client.get(reverse('accounts:user_list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'other-workspace-user')
+        self.assertEqual(
+            self.client.get(reverse('accounts:user_edit', args=[other_user.pk])).status_code,
+            404,
+        )
+
+    def test_free_plan_allows_twenty_accounts_and_blocks_the_next_one(self):
+        admin = create_user('seat-admin', password='safe-password', role=Role.ADMIN)
+        for index in range(18):
+            create_user(
+                f'seat-user-{index}', password='safe-password', role=Role.MEMBER,
+            )
+        self.client.force_login(admin)
+        dashboard = self.client.get(reverse('dashboard:home'))
+        self.assertContains(dashboard, 'Free (20 seats)')
+        self.assertContains(dashboard, '19 / 20')
+
+        response = self.client.post(reverse('accounts:user_create'), {
+            'username': 'twentieth-user',
+            'first_name': 'Last',
+            'last_name': 'Seat',
+            'email': 'twentieth@example.com',
+            'role': Role.MEMBER,
+            'job_title': '',
+            'password1': 'A-Strong-Passphrase-531!',
+            'password2': 'A-Strong-Passphrase-531!',
+        })
+        self.assertRedirects(response, reverse('accounts:user_list'))
+        self.assertEqual(admin.organization.users.count(), 20)
+        user_list = self.client.get(reverse('accounts:user_list'))
+        self.assertContains(user_list, 'Seat limit reached')
+
+        response = self.client.post(reverse('accounts:user_create'), {
+            'username': 'twenty-first-user',
+            'first_name': 'Over',
+            'last_name': 'Limit',
+            'email': 'twenty-first@example.com',
+            'role': Role.MEMBER,
+            'job_title': '',
+            'password1': 'A-Strong-Passphrase-531!',
+            'password2': 'A-Strong-Passphrase-531!',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Free (20 seats) limit of 20 accounts')
+        self.assertFalse(User.objects.filter(username='twenty-first-user').exists())
 
     def test_member_cannot_change_another_users_role(self):
         member = create_user('member', password='safe-password', role=Role.MEMBER)
@@ -145,7 +598,10 @@ class AccountSecurityTests(TestCase):
     @override_settings(DEBUG=True)
     def test_demo_seed_is_idempotent_and_reset_preserves_non_demo_data(self):
         owner = create_user('project-owner', password='safe-password', role=Role.MANAGER)
-        project = Project.objects.create(name='Customer work', key='CUST', owner=owner)
+        project = Project.objects.create(
+            name='Customer work', key='CUST', owner=owner,
+            organization=owner.organization,
+        )
         task = Task.objects.create(title='Keep this task', project=project, reporter=owner)
 
         call_command('seed_demo', verbosity=0)

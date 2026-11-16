@@ -10,7 +10,16 @@
         <h2 class="fw-head mb-1"><i class="fa-solid fa-users-gear me-2 text-primary-c"></i>User Management</h2>
         <p class="text-muted mb-0">Create, edit and manage every account in your workspace.</p>
     </div>
+    {% if can_add_user %}
     <a href="{% url 'accounts:user_create' %}" class="btn btn-brand"><i class="fa-solid fa-user-plus me-1"></i>Add User</a>
+    {% else %}
+    <button class="btn btn-ghost" type="button" disabled><i class="fa-solid fa-users me-1"></i>Seat limit reached</button>
+    {% endif %}
+</div>
+
+<div class="section-card p-3 mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div><strong>{{ plan }}</strong><div class="text-muted small">Accounts using seats: {{ stats.total }}{% if seat_limit %} / {{ seat_limit }}{% else %} / unlimited{% endif %}</div></div>
+    {% if not can_add_user %}<span class="text-warning-emphasis small">Remove an existing account to add another. Paid plans are not available yet.</span>{% endif %}
 </div>
 
 <!-- Stats -->

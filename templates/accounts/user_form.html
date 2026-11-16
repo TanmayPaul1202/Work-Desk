@@ -1,23 +1,29 @@
 {% extends 'base_app.html' %}
 {% load static %}
 
-{% block title %}{% if mode == 'create' %}Add User{% else %}Edit User{% endif %} — WorkDesk{% endblock %}
-{% block page_title %}{% if mode == 'create' %}Add User{% else %}Edit User{% endif %}{% endblock %}
+{% block title %}{% if mode == 'create' and is_manager %}Add Team Member{% elif mode == 'create' %}Add User{% else %}Edit User{% endif %} — WorkDesk{% endblock %}
+{% block page_title %}{% if mode == 'create' and is_manager %}Add Team Member{% elif mode == 'create' %}Add User{% else %}Edit User{% endif %}{% endblock %}
 
 {% block app_content %}
 <div class="d-flex align-items-center gap-2 mb-4">
-    <a href="{% url 'accounts:user_list' %}" class="btn btn-ghost btn-sm"><i class="fa-solid fa-arrow-left"></i></a>
+    <a href="{% if is_manager %}{% url 'dashboard:home' %}{% else %}{% url 'accounts:user_list' %}{% endif %}" class="btn btn-ghost btn-sm"><i class="fa-solid fa-arrow-left"></i></a>
     <div>
         <h2 class="fw-head mb-0">
-            {% if mode == 'create' %}<i class="fa-solid fa-user-plus me-2 text-primary-c"></i>Add a new user{% else %}<i class="fa-solid fa-user-pen me-2 text-primary-c"></i>Edit {{ target.display_name }}{% endif %}
+            {% if mode == 'create' and is_manager %}<i class="fa-solid fa-user-plus me-2 text-primary-c"></i>Add a team member{% elif mode == 'create' %}<i class="fa-solid fa-user-plus me-2 text-primary-c"></i>Add a new user{% else %}<i class="fa-solid fa-user-pen me-2 text-primary-c"></i>Edit {{ target.display_name }}{% endif %}
         </h2>
-        <p class="text-muted mb-0">{% if mode == 'create' %}Create an account and assign a role.{% else %}Update details, role and account access.{% endif %}</p>
+        <p class="text-muted mb-0">{% if mode == 'create' and is_manager %}Create a team account and set its sign-in password.{% elif mode == 'create' %}Create an account and assign a role.{% else %}Update details, role and account access.{% endif %}</p>
     </div>
 </div>
 
 <div class="row g-4">
     <div class="col-lg-8">
         <div class="section-card p-4">
+            {% if mode == 'create' %}
+            <div class="alert alert-info" role="status">
+                {{ plan }}: {% if seat_limit %}{{ seats_remaining }} seat{{ seats_remaining|pluralize }} remaining{% else %}unlimited seats{% endif %}.
+                All accounts, including administrators and managers, use a seat.
+            </div>
+            {% endif %}
             <form method="post" novalidate>
                 {% csrf_token %}
                 {% if form.non_field_errors %}
@@ -47,11 +53,13 @@
                         {{ form.email }}
                         {% for e in form.email.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
                     </div>
+                    {% if not is_manager %}
                     <div class="col-md-6">
                         <label class="form-label" for="{{ form.role.id_for_label }}">Role</label>
                         {{ form.role }}
                         {% for e in form.role.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
                     </div>
+                    {% endif %}
                     <div class="col-md-6">
                         <label class="form-label" for="{{ form.job_title.id_for_label }}">Job title</label>
                         {{ form.job_title }}
@@ -87,8 +95,8 @@
                 </div>
 
                 <div class="d-flex gap-2 mt-4">
-                    <button type="submit" class="btn btn-brand"><i class="fa-solid fa-floppy-disk me-1"></i>{% if mode == 'create' %}Create user{% else %}Save changes{% endif %}</button>
-                    <a href="{% url 'accounts:user_list' %}" class="btn btn-ghost">Cancel</a>
+                    <button type="submit" class="btn btn-brand"><i class="fa-solid fa-floppy-disk me-1"></i>{% if mode == 'create' and is_manager %}Create member{% elif mode == 'create' %}Create user{% else %}Save changes{% endif %}</button>
+                    <a href="{% if is_manager %}{% url 'dashboard:home' %}{% else %}{% url 'accounts:user_list' %}{% endif %}" class="btn btn-ghost">Cancel</a>
                 </div>
             </form>
         </div>

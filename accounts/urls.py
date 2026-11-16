@@ -19,6 +19,9 @@ urlpatterns = [
     path('login/', views.AppLoginView.as_view(), name='login'),
     path('logout/', views.AppLogoutView.as_view(), name='logout'),
     path('signup/', views.signup, name='signup'),
+    path('signup/slug-availability/', views.signup_slug_availability, name='signup_slug_availability'),
+    path('signup/verify/', views.verify_workspace_signup, name='verify_signup'),
+    path('w/<slug:slug>/', views.workspace_entry, name='workspace_entry'),
     path('profile/', views.profile, name='profile'),
 
     # Admin-only user management (custom UI)

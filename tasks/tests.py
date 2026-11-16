@@ -2,7 +2,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from accounts.models import Role, User
+from accounts.models import Organization, Role, User
 from accounts.forms import LEGAL_POLICY_VERSION
 from django.utils import timezone
 
@@ -12,6 +12,10 @@ import tempfile
 
 
 def create_user(*args, **kwargs):
+    kwargs.setdefault(
+        'organization',
+        Organization.objects.get_or_create(name='Test workspace')[0],
+    )
     kwargs.setdefault('legal_acceptance_at', timezone.now())
     kwargs.setdefault('legal_acceptance_version', LEGAL_POLICY_VERSION)
     return User.objects.create_user(*args, **kwargs)
@@ -24,17 +28,29 @@ class TaskAuthorizationTests(TestCase):
         cls.manager = create_user('manager', password='safe-password', role=Role.MANAGER)
         cls.member = create_user('member', password='safe-password', role=Role.MEMBER)
         cls.outsider = create_user('outsider', password='safe-password', role=Role.MEMBER)
-        cls.project = Project.objects.create(name='Project', key='PRJ', owner=cls.manager)
+        cls.project = Project.objects.create(
+            name='Project', key='PRJ', owner=cls.manager,
+            organization=cls.manager.organization,
+        )
         cls.project.members.add(cls.manager, cls.member)
         cls.task = Task.objects.create(title='Assigned task', project=cls.project,
                                        assignee=cls.member, reporter=cls.manager)
-        cls.private_project = Project.objects.create(name='Private', key='PRV', owner=cls.manager)
+        cls.private_project = Project.objects.create(
+            name='Private', key='PRV', owner=cls.manager,
+            organization=cls.manager.organization,
+        )
         cls.private_task = Task.objects.create(title='Private task', project=cls.private_project,
                                                reporter=cls.manager)
 
     def test_manager_task_form_excludes_projects_outside_their_membership(self):
-        other_manager = create_user('other-manager', password='safe-password', role=Role.MANAGER)
-        outside_project = Project.objects.create(name='Outside', key='OUT', owner=other_manager)
+        other_manager = create_user(
+            'other-manager', password='safe-password', role=Role.MANAGER,
+            organization=Organization.objects.create(name='Another workspace'),
+        )
+        outside_project = Project.objects.create(
+            name='Outside', key='OUT', owner=other_manager,
+            organization=other_manager.organization,
+        )
         form = TaskForm(user=self.manager)
         self.assertNotIn(outside_project, form.fields['project'].queryset)
         self.assertIn(self.project, form.fields['project'].queryset)
@@ -47,6 +63,28 @@ class TaskAuthorizationTests(TestCase):
         self.client.force_login(self.outsider)
         response = self.client.get(reverse('tasks:detail', args=[self.private_task.pk]))
         self.assertEqual(response.status_code, 404)
+
+    def test_workspace_admin_cannot_view_another_workspaces_project_or_task(self):
+        other_workspace = Organization.objects.create(name='Separate company')
+        other_manager = create_user(
+            'separate-manager', password='safe-password', role=Role.MANAGER,
+            organization=other_workspace,
+        )
+        project = Project.objects.create(
+            name='Private company project', key='PRIVATE', owner=other_manager,
+            organization=other_workspace,
+        )
+        task = Task.objects.create(title='Private company task', project=project)
+        self.client.force_login(self.admin)
+
+        self.assertEqual(
+            self.client.get(reverse('tasks:board', args=[project.pk])).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.get(reverse('tasks:detail', args=[task.pk])).status_code,
+            404,
+        )
 
     def test_member_cannot_create_or_edit_tasks(self):
         self.client.force_login(self.member)
@@ -144,7 +182,10 @@ class TaskAuthorizationTests(TestCase):
 
     def test_project_list_filters_and_paginates_visible_projects(self):
         for index in range(10):
-            Project.objects.create(name=f'Portfolio {index}', key=f'P{index}', owner=self.manager)
+            Project.objects.create(
+                name=f'Portfolio {index}', key=f'P{index}', owner=self.manager,
+                organization=self.manager.organization,
+            )
         self.client.force_login(self.manager)
 
         response = self.client.get(reverse('tasks:project_list'), {'q': 'Portfolio'})
@@ -215,7 +256,7 @@ class TaskAuthorizationTests(TestCase):
             'name': 'Duplicate', 'key': 'prj', 'status': Project.Status.ACTIVE,
             'color': '#6d28d9', 'icon': 'fa-diagram-project', 'members': [self.member.pk],
             'due_date': '',
-        })
+        }, user=self.manager)
         self.assertFalse(form.is_valid())
         self.assertIn('key', form.errors)
 
@@ -229,7 +270,10 @@ class AttachmentSecurityTests(TestCase):
         self.manager = create_user('manager', password='safe-password', role=Role.MANAGER)
         self.member = create_user('member', password='safe-password', role=Role.MEMBER)
         self.outsider = create_user('outsider', password='safe-password', role=Role.MEMBER)
-        self.project = Project.objects.create(name='Uploads', key='UP', owner=self.manager)
+        self.project = Project.objects.create(
+            name='Uploads', key='UP', owner=self.manager,
+            organization=self.manager.organization,
+        )
         self.project.members.add(self.member)
         self.task = Task.objects.create(title='Upload work', project=self.project,
                                         assignee=self.member, reporter=self.manager)

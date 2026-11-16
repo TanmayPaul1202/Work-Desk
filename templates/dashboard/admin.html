@@ -1,20 +1,24 @@
 {% extends 'base_app.html' %}
 {% load static humanize %}
 
-{% block title %}Admin Control Center — WorkDesk{% endblock %}
-{% block page_title %}Admin Control Center{% endblock %}
+{% block title %}Workspace Control Center — WorkDesk{% endblock %}
+{% block page_title %}Workspace Control Center{% endblock %}
 
 {% block app_content %}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
     <div>
-        <h2 class="fw-head mb-1">System overview 🛡️</h2>
-        <p class="text-muted mb-0">Full control across all users, projects and tasks.</p>
+        <h2 class="fw-head mb-1">Workspace overview</h2>
+        <p class="text-muted mb-0">Your team’s users, projects, and tasks.</p>
     </div>
     <div class="d-flex gap-2">
         <a href="{% url 'accounts:user_list' %}" class="btn btn-ghost"><i class="fa-solid fa-users-gear me-1"></i> Manage Users</a>
-        <a href="https://supabase.com/dashboard/project/nghvlibauxjdqawddlvd/editor?schema=public&amp;table=accounts_user" target="_blank" rel="noopener noreferrer" class="btn btn-ghost"><i class="fa-solid fa-database me-1"></i> Open Supabase User Table</a>
         <a href="{% url 'tasks:project_create' %}" class="btn btn-brand"><i class="fa-solid fa-folder-plus me-1"></i> New Project</a>
     </div>
+</div>
+
+<div class="section-card p-3 mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div><strong>{{ plan }}</strong><div class="text-muted small">Accounts using seats: {{ seats_used }}{% if seat_limit %} / {{ seat_limit }}{% else %} / unlimited{% endif %}</div></div>
+    {% if seats_remaining == 0 %}<span class="text-warning-emphasis small">Free plan limit reached. Paid plans are not available yet.</span>{% endif %}
 </div>
 
 {% include 'dashboard/_kpis.html' %}
@@ -47,7 +51,7 @@
     <!-- Trend -->
     <div class="col-lg-8">
         <div class="section-card h-100">
-            <div class="card-head"><h5><i class="fa-solid fa-chart-line icon-tile" style="background:#8b5cf6"></i> System-wide Completion Trend</h5><span class="soft-chip px-3 py-1 rounded-pill small fw-semibold">Last 14 days</span></div>
+            <div class="card-head"><h5><i class="fa-solid fa-chart-line icon-tile" style="background:#8b5cf6"></i> Workspace Completion Trend</h5><span class="soft-chip px-3 py-1 rounded-pill small fw-semibold">Last 14 days</span></div>
             <div class="p-3" style="height: 280px;"><canvas id="trendChart"></canvas></div>
         </div>
     </div>
@@ -55,7 +59,7 @@
     <!-- Recent users -->
     <div class="col-lg-7">
         <div class="section-card h-100">
-            <div class="card-head"><h5><i class="fa-solid fa-user-plus icon-tile bg-gradient-primary"></i> Recent Users</h5><a href="https://supabase.com/dashboard/project/nghvlibauxjdqawddlvd/editor?schema=public&amp;table=accounts_user" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-soft">Manage Users in Supabase</a></div>
+            <div class="card-head"><h5><i class="fa-solid fa-user-plus icon-tile bg-gradient-primary"></i> Recent Workspace Users</h5></div>
             <div class="table-responsive">
                 <table class="table align-middle mb-0">
                     <thead class="text-muted small text-uppercase"><tr><th class="ps-4">User</th><th>Role</th><th>Email</th><th class="pe-4">Joined</th></tr></thead>
@@ -71,7 +75,6 @@
                     </tbody>
                 </table>
             </div>
-            <p class="text-muted small px-4 pb-3 mb-0">WorkDesk accounts are stored in Supabase’s <code>public.accounts_user</code> table.</p>
         </div>
     </div>
 

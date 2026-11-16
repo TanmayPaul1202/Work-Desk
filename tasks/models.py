@@ -11,6 +11,9 @@ class Project(models.Model):
         COMPLETED = 'COMPLETED', 'Completed'
 
     name = models.CharField(max_length=120)
+    organization = models.ForeignKey(
+        'accounts.Organization', on_delete=models.CASCADE, related_name='projects',
+    )
     key = models.CharField(max_length=10, help_text='Short code, e.g. WEB')
     description = models.TextField(blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
@@ -26,7 +29,9 @@ class Project(models.Model):
     class Meta:
         ordering = ['-created_at']
         constraints = [
-            models.UniqueConstraint(fields=['key'], name='unique_project_key'),
+            models.UniqueConstraint(
+                fields=['organization', 'key'], name='unique_project_org_key',
+            ),
         ]
 
     def __str__(self):

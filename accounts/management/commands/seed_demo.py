@@ -17,7 +17,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from accounts.models import Role
+from accounts.models import Organization, Role
 from tasks.models import Activity, Attachment, Comment, Project, Task
 
 User = get_user_model()
@@ -113,6 +113,7 @@ class Command(BaseCommand):
         if not settings.DEBUG:
             raise CommandError('Demo data seeding is disabled when DJANGO_DEBUG is false.')
         rng = random.Random(42)
+        demo_organization, _ = Organization.objects.get_or_create(name='WorkDesk Demo')
 
         if options['reset']:
             self.stdout.write('Resetting explicitly marked demo data only...')
@@ -133,6 +134,7 @@ class Command(BaseCommand):
                 )
             if not user:
                 user = User(username=username, is_demo=True)
+            user.organization = demo_organization
             user.is_demo = True
             user.first_name = first
             user.last_name = last
@@ -158,7 +160,9 @@ class Command(BaseCommand):
         # --- Projects ---
         projects = []
         for i, (name, key, desc, color, icon) in enumerate(PROJECTS):
-            existing_project = Project.objects.filter(key=key).first()
+            existing_project = Project.objects.filter(
+                organization=demo_organization, key=key,
+            ).first()
             if existing_project and not existing_project.is_demo:
                 raise CommandError(
                     f'Cannot seed demo project {key!r}: that key belongs to a non-demo project.'
@@ -166,7 +170,7 @@ class Command(BaseCommand):
             owner = rng.choice(managers)
             project = Project.objects.create(
                 name=name, key=key, description=desc, color=color, icon=icon,
-                owner=owner,
+                owner=owner, organization=demo_organization,
                 is_demo=True,
                 status=Project.Status.ACTIVE if i < 4 else Project.Status.ON_HOLD,
                 due_date=(now + timedelta(days=rng.randint(10, 45))).date(),

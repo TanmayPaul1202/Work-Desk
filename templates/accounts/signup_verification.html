@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+
+{% block body_class %}public-site{% endblock %}
+{% block title %}Finish workspace setup — WorkDesk{% endblock %}
+{% block meta_robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block canonical_tag %}{% endblock %}
+
+{% block body %}
+<main class="signup-page" id="main-content">
+    <section class="signup-brand-panel" aria-label="About WorkDesk">
+        <a href="{% url 'accounts:home' %}" class="signup-brand"><span class="brand-name">WorkDesk</span></a>
+        <div class="signup-brand-content">
+            <span class="signup-eyebrow"><i class="fa-solid fa-shield-check me-2"></i>Secure workspace setup</span>
+            <h1>Almost<br>there.</h1>
+            <p class="signup-brand-copy">We’re confirming your email before creating your workspace.</p>
+        </div>
+        <small class="signup-copyright">&copy; {% now "Y" %} WorkDesk</small>
+    </section>
+    <section class="signup-form-panel" aria-labelledby="verification-title">
+        <div class="signup-form-wrap">
+            <div class="signup-form-heading">
+                <span class="signup-form-kicker">EMAIL VERIFIED</span>
+                <h2 id="verification-title">Finish workspace setup</h2>
+                <p>This step securely links your verified Supabase account to your WorkDesk workspace.</p>
+            </div>
+            {% if verification_error %}
+            <div class="alert alert-danger" role="alert">{{ verification_error }}</div>
+            {% else %}
+            <form method="post" id="workspace-verification-form">
+                {% csrf_token %}
+                <input type="hidden" name="draft" value="{{ draft_token }}">
+                <input type="hidden" name="access_token" id="verification-access-token">
+                <p class="text-muted small" id="verification-status" role="status">Completing email verification…</p>
+                <button class="btn btn-brand btn-lg w-100" type="submit">Continue to WorkDesk</button>
+            </form>
+            {% endif %}
+        </div>
+    </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+{% if not verification_error %}
+<script>
+    (function () {
+        var fragment = new URLSearchParams(window.location.hash.slice(1));
+        var accessToken = fragment.get('access_token');
+        var authType = fragment.get('type');
+        var form = document.getElementById('workspace-verification-form');
+        if (accessToken && authType === 'signup') {
+            document.getElementById('verification-access-token').value = accessToken;
+            document.getElementById('verification-status').textContent = 'Email confirmed. Creating your workspace…';
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            form.requestSubmit();
+        } else {
+            document.getElementById('verification-status').textContent =
+                'The verification details were not found. Open the latest verification link from your email.';
+        }
+    }());
+</script>
+{% endif %}
+{% endblock %}

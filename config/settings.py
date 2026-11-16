@@ -220,9 +220,18 @@ EMAIL_USE_TLS = _env_bool('DJANGO_EMAIL_USE_TLS', default=True)
 DEFAULT_FROM_EMAIL = os.environ.get('DJANGO_DEFAULT_FROM_EMAIL', 'WorkDesk <noreply@localhost>')
 CONTACT_EMAIL = os.environ.get('DJANGO_CONTACT_EMAIL', '').strip()
 PUBLIC_BASE_URL = os.environ.get('DJANGO_PUBLIC_BASE_URL', '').strip().rstrip('/')
+SUPABASE_URL = os.environ.get('SUPABASE_URL', '').strip().rstrip('/')
+SUPABASE_ANON_KEY = os.environ.get('SUPABASE_ANON_KEY', '').strip()
+if bool(SUPABASE_URL) != bool(SUPABASE_ANON_KEY):
+    raise ImproperlyConfigured('SUPABASE_URL and SUPABASE_ANON_KEY must be configured together.')
+if SUPABASE_URL:
+    _supabase_url = urlparse(SUPABASE_URL)
+    if (_supabase_url.scheme != 'https' or not _supabase_url.netloc
+            or _supabase_url.username or _supabase_url.password
+            or _supabase_url.path or _supabase_url.query or _supabase_url.fragment):
+        raise ImproperlyConfigured('SUPABASE_URL must be an HTTPS origin without a path or credentials.')
 GA4_MEASUREMENT_ID = os.environ.get('GA4_MEASUREMENT_ID', '').strip()
 GOOGLE_SITE_VERIFICATION = os.environ.get('GOOGLE_SITE_VERIFICATION', '').strip()
-SUPABASE_DASHBOARD_URL = os.environ.get('SUPABASE_DASHBOARD_URL', '').strip()
 GOOGLE_PLAY_STORE_URL = os.environ.get('GOOGLE_PLAY_STORE_URL', '').strip()
 APPLE_APP_STORE_URL = os.environ.get('APPLE_APP_STORE_URL', '').strip()
 for store_url, allowed_host, setting_name in (
@@ -248,12 +257,6 @@ SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
 X_FRAME_OPTIONS = 'DENY'
 SECURE_CONTENT_TYPE_NOSNIFF = True
-
-if SUPABASE_DASHBOARD_URL:
-    _dashboard_url = urlparse(SUPABASE_DASHBOARD_URL)
-    if (_dashboard_url.scheme != 'https' or not _dashboard_url.netloc
-            or _dashboard_url.username or _dashboard_url.password):
-        raise ImproperlyConfigured('SUPABASE_DASHBOARD_URL must be a credential-free HTTPS URL.')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

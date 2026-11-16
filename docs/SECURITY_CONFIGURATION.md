@@ -52,8 +52,6 @@ physical deletion timing is required during long periods without visits.
 loaded until a visitor accepts analytics; reject choices are retained in local
 storage. Search Console verification is emitted as a meta tag. Configure these
 values only with identifiers issued for the verified property.
-`SUPABASE_DASHBOARD_URL` optionally enables the administrator's database
-shortcut; leave it unset unless the target dashboard URL is verified.
 
 Production dependencies are listed in `requirements-production.txt`: Gunicorn
 serves the WSGI app, WhiteNoise serves compressed hashed static files, and
@@ -77,15 +75,47 @@ removes only tagged demo rows and their attached files. The command is
 disabled when `DJANGO_DEBUG=false` because its demo accounts use public sample
 passwords.
 
-Failed sign-ins are limited to 10 per IP over 15 minutes; signup attempts are
-limited to 10 per hour and privacy requests to 5 per hour. Contact form attempts
-have a separate database-backed limit. These counters store only keyed one-way
-IP digests. No CORS allowlist is configured, so browser API access is
-same-origin. A Content Security Policy is enabled; existing templates still
-need inline scripts and styles, so the current policy permits inline content.
-Continue escaping every user-controlled value and avoid adding raw HTML output.
+Failed sign-ins are limited to 10 per IP over 15 minutes and privacy requests
+to 5 per hour. Contact form attempts have a separate database-backed limit.
+Workspace signup uses Supabase Auth with email confirmation. Configure
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` (publishable/anon key only), and
+`DJANGO_PUBLIC_BASE_URL`; enable email confirmation in Supabase Auth and
+allowlist the production callback pattern
+`https://your-domain.example/signup/verify/**` in the Supabase project's
+redirect URL settings. Replace the example with the canonical HTTPS host.
+Do not configure a service-role key in this application.
+The pending signup record reserves the workspace slug, expires after one hour,
+and contains profile/workspace details but never a password. Retries reuse its
+verification token. WorkDesk creates the organization and its initial Admin in
+one local database transaction only after the callback confirms the matching
+Supabase email. New Supabase-backed accounts are bridged to the existing Django
+session system; legacy accounts and debug-only demo accounts retain Django
+authentication.
 
-Apply migration `accounts.0005_ratelimitattempt` before deployment. Attachments are
+The Free plan limits each workspace to 20 total accounts, including
+administrators and managers. Paid seat tiers are not available until billing is
+implemented. Workspace administrators can create accounts with any role,
+while managers can create member accounts only. User, project, task, and
+activity views are scoped to the signed-in user's organization. These counters
+store only keyed one-way IP digests. No CORS allowlist is configured, so browser
+API access is same-origin. A Content Security Policy is enabled; existing
+templates still need inline scripts and styles, so the current policy permits
+inline content. Continue escaping every user-controlled value and avoid adding
+raw HTML output.
+
+The current milestone still uses one organization per Django user and
+application-level tenant scoping. It does not yet add membership-based
+workspace switching, RLS policies, invitation flows, first-project onboarding,
+or durable Supabase Storage for workspace logos. Do not consider the system
+production-ready for multiple independent tenants until those controls and
+cross-tenant database tests are implemented.
+
+The checked-in migrations through `accounts.0009_pending_workspace_signup`
+and `tasks.0005_project_organization` are local migration history only. Review
+the actual Supabase schema and applied migration state, backfill plan, and
+backup before running any migration against production. Existing users and
+projects are assigned to a single legacy `WorkDesk` organization by the
+migrations; review that data before public release. Attachments are
 limited to 10 MiB and an extension allowlist; common binary
 formats receive basic signature checks. This is not malware scanning. Keep
 uploaded files private, use a storage service with access controls, and add

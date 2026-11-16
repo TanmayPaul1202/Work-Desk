@@ -60,16 +60,18 @@
             </div>
 
             {% if form.errors %}
-            <div class="alert alert-danger login-error" role="alert"><i class="fa-solid fa-circle-exclamation me-2"></i>We couldn’t sign you in with those details. Check your username and password, then try again.</div>
+            <div class="alert alert-danger login-error" role="alert">
+                <i class="fa-solid fa-circle-exclamation me-2"></i>
+                {% if form.non_field_errors %}
+                    {% for error in form.non_field_errors %}<span>{{ error }}</span>{% endfor %}
+                {% else %}
+                    We couldn’t sign you in with those details. Check your username and password, then try again.
+                {% endif %}
+            </div>
             {% endif %}
 
             <form method="post" class="signup-form login-form">
                 {% csrf_token %}
-                <div class="mb-3">
-                    <label class="form-label" for="{{ form.role.id_for_label }}">Sign in as</label>
-                    {{ form.role }}
-                    {% for error in form.role.errors %}<div class="text-danger small mt-1" role="alert">{{ error }}</div>{% endfor %}
-                </div>
                 <div class="mb-3">
                     <label class="form-label" for="{{ form.username.id_for_label }}">Username or email</label>
                     {{ form.username }}
@@ -97,8 +99,8 @@
             </details>
             {% endif %}
 
-            <p class="signup-login-prompt login-signup-prompt">New to WorkDesk? <a href="{% url 'accounts:signup' %}">Create an account <i class="fa-solid fa-arrow-right ms-1"></i></a></p>
-            <p class="signup-security-note"><i class="fa-solid fa-lock me-1"></i>Passwords are stored as hashes and never shown in plain text.</p>
+            <p class="signup-login-prompt login-signup-prompt">New to WorkDesk? <a href="{% url 'accounts:signup' %}">Create a workspace <i class="fa-solid fa-arrow-right ms-1"></i></a></p>
+            <p class="signup-security-note"><i class="fa-solid fa-lock me-1"></i>New accounts authenticate through Supabase Auth. Legacy passwords remain protected by Django’s password hashing.</p>
         </div>
     </section>
 </main>

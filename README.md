@@ -37,6 +37,10 @@ python manage.py runserver
 
 Open <http://127.0.0.1:8000/>. Optional sample data can be created with `python manage.py seed_demo`.
 
+## Account access
+
+Anyone can create a private workspace. The person who signs up becomes its first administrator. The Free plan allows 20 total accounts, including administrators, managers, and members. Administrators can create accounts and assign roles; managers can create member accounts only. Paid seat tiers are not available until billing is implemented. Workspace users, projects, tasks, and activity are scoped to that workspace. Users sign in with their username or email and password.
+
 ## Deployment
 
 The repository includes a Dockerfile and supports Django deployment on Vercel. Vercel detects the Django project from `manage.py`; `.python-version` pins Python 3.12. `vercel.json` runs `collectstatic` during the build so WhiteNoise's hashed static-file manifest is available when pages render.
@@ -81,3 +85,4 @@ static/         CSS, JavaScript, and images
 tasks/          Projects, tasks, comments, and attachments
 templates/      Django templates
 ```
+** Made with ❤️ By Tanmay Paul**

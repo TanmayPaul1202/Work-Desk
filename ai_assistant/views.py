@@ -13,7 +13,7 @@ from . import engine
 @login_required
 def assistant(request):
     tasks = list(_visible_tasks(request.user).select_related('assignee', 'project'))
-    members = User.objects.all()
+    members = User.objects.filter(organization_id=request.user.organization_id)
     if request.user.is_member():
         members = members.filter(pk=request.user.pk)
 
