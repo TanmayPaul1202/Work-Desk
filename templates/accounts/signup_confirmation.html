@@ -10,24 +10,55 @@
     <section class="signup-brand-panel" aria-label="About WorkDesk">
         <a href="{% url 'accounts:home' %}" class="signup-brand"><span class="brand-name">WorkDesk</span></a>
         <div class="signup-brand-content">
-            <span class="signup-eyebrow"><i class="fa-solid fa-envelope me-2"></i>One last step</span>
+            <span class="signup-eyebrow"><i class="fa-solid fa-envelope me-2" aria-hidden="true"></i>One last step</span>
             <h1>Check your<br>inbox.</h1>
-            <p class="signup-brand-copy">Verify your email to activate your private workspace.</p>
+            <p class="signup-brand-copy">Verify your email and your private workspace is ready in seconds.</p>
+            <ul class="verify-brand-points">
+                <li><i class="fa-solid fa-lock" aria-hidden="true"></i>Only people you invite can see your workspace.</li>
+                <li><i class="fa-solid fa-user-shield" aria-hidden="true"></i>You’ll be its first administrator.</li>
+            </ul>
         </div>
         <small class="signup-copyright">&copy; {% now "Y" %} WorkDesk</small>
     </section>
+
     <section class="signup-form-panel" aria-labelledby="verification-title">
-        <div class="signup-form-wrap">
-            <div class="signup-form-heading">
-                <span class="signup-form-kicker">EMAIL VERIFICATION</span>
-                <h2 id="verification-title">Verify your email</h2>
-                <div class="alert alert-success text-start" role="status">
-                    <strong>Sign-up submitted successfully.</strong>
-                    Verify your email to finish creating your workspace.
-                </div>
-                <p>We sent a verification link to <strong>{{ email }}</strong>. Your workspace is created only after you verify this address.</p>
+        <div class="signup-mobile-brand">
+            <a href="{% url 'accounts:home' %}" class="signup-brand"><span class="brand-name">WorkDesk</span></a>
+        </div>
+        <div class="signup-form-wrap verify-card">
+
+            <div class="verify-icon" aria-hidden="true">
+                <i class="fa-solid fa-envelope-open-text"></i>
+                <span class="verify-icon-badge"><i class="fa-solid fa-check"></i></span>
             </div>
-            <p class="signup-security-note">If the message is missing, check your spam folder or return to <a href="{% url 'accounts:signup' %}">workspace sign-up</a> to try again.</p>
+
+            <div class="verify-heading">
+                <span class="signup-form-kicker">EMAIL VERIFICATION</span>
+                <h2 id="verification-title">Check your email</h2>
+                <p role="status">Sign-up submitted successfully. We sent a verification link to:</p>
+            </div>
+
+            <div class="verify-email" title="{{ email }}">
+                <i class="fa-regular fa-envelope" aria-hidden="true"></i>
+                <strong>{{ email }}</strong>
+            </div>
+
+            <ol class="verify-steps">
+                <li><span>1</span><div><strong>Open the email</strong><small>It comes from WorkDesk’s sign-in service and can take a minute.</small></div></li>
+                <li><span>2</span><div><strong>Click the verification link</strong><small>Open it on this device. It expires in 1 hour.</small></div></li>
+                <li><span>3</span><div><strong>Start working</strong><small>We create your workspace and sign you in automatically.</small></div></li>
+            </ol>
+
+            {% if inbox %}
+            <a class="btn btn-brand btn-lg w-100 verify-inbox" href="{{ inbox.url }}" target="_blank" rel="noopener noreferrer">
+                <i class="fa-solid fa-arrow-up-right-from-square me-2" aria-hidden="true"></i>Open {{ inbox.name }}
+            </a>
+            {% endif %}
+
+            <div class="verify-help">
+                <p><i class="fa-solid fa-circle-info" aria-hidden="true"></i>Can’t find it? Check your spam or promotions folder.</p>
+                <p>Wrong address? <a href="{% url 'accounts:signup' %}">Use a different email</a></p>
+            </div>
         </div>
     </section>
 </main>

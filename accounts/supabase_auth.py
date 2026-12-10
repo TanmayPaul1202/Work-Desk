@@ -1,3 +1,4 @@
+import base64
 import json
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -53,7 +54,13 @@ def _request(path, *, method='GET', body=None, access_token=None, query=None):
             or provider_error.get('error_description')
             or ''
         ).lower()
-        if 'already registered' in provider_message or 'already exists' in provider_message:
+        if error.code == 429:
+            message = 'Too many requests were sent. Please wait a few minutes and try again.'
+        elif 'should be different' in provider_message:
+            message = 'Choose a password that is different from your current one.'
+        elif error.code == 422 and path == 'user' and 'password' in provider_message:
+            message = 'That password does not meet the security requirements. Choose a stronger one.'
+        elif 'already registered' in provider_message or 'already exists' in provider_message:
             message = 'An account with this email already exists. Sign in instead.'
         elif 'not confirmed' in provider_message or 'not verified' in provider_message:
             message = 'Verify your email address before signing in.'
@@ -99,3 +106,60 @@ def sign_in_with_password(email, password):
 
 def get_user(access_token):
     return _request('user', access_token=access_token)
+
+
+def send_magic_link(email, *, redirect_to, create_user=True):
+    """Email a one-time sign-in link, creating the Supabase user if needed.
+
+    Used to invite accounts created by an administrator: the link opens the
+    set-password page with a session that proves the person owns the inbox.
+    """
+    return _request(
+        'otp',
+        method='POST',
+        query={'redirect_to': redirect_to},
+        body={'email': email, 'create_user': create_user},
+    )
+
+
+def send_password_recovery(email, *, redirect_to):
+    return _request(
+        'recover',
+        method='POST',
+        query={'redirect_to': redirect_to},
+        body={'email': email},
+    )
+
+
+def update_password(access_token, password):
+    return _request(
+        'user',
+        method='PUT',
+        access_token=access_token,
+        body={'password': password},
+    )
+
+
+# Sessions that can only be obtained by following a link sent to the inbox.
+EMAIL_LINK_METHODS = frozenset({'email/signup', 'recovery', 'magiclink', 'invite', 'otp'})
+
+
+def session_methods(access_token):
+    """Authentication methods (JWT "amr") recorded in an access token.
+
+    Read only after get_user() has accepted the token, which is what verifies
+    its signature; this just decodes the payload.
+    """
+    try:
+        payload = access_token.split('.')[1]
+        payload += '=' * (-len(payload) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(payload))
+    except (IndexError, ValueError, TypeError):
+        return set()
+    methods = set()
+    for entry in claims.get('amr') or []:
+        if isinstance(entry, dict) and isinstance(entry.get('method'), str):
+            methods.add(entry['method'])
+        elif isinstance(entry, str):
+            methods.add(entry)
+    return methods

@@ -145,6 +145,17 @@ class TaskAuthorizationTests(TestCase):
         self.task.refresh_from_db()
         self.assertEqual(self.task.status, Task.Status.IN_PROGRESS)
 
+    def test_manager_can_move_task_in_their_project(self):
+        # Managers' visible-task query uses DISTINCT; the move must not combine
+        # it with SELECT ... FOR UPDATE (PostgreSQL rejects that).
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse('tasks:task_move', args=[self.task.pk]), {
+            'status': Task.Status.REVIEW, 'position': 0,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, Task.Status.REVIEW)
+
     def test_member_cannot_move_another_members_task_in_shared_project(self):
         other_task = Task.objects.create(title='Other assignment', project=self.project,
                                          assignee=self.outsider, reporter=self.manager)
@@ -315,7 +326,10 @@ class AttachmentSecurityTests(TestCase):
         download_response = self.client.get(download_url)
         self.assertEqual(download_response.status_code, 200)
         self.assertIn('attachment;', download_response['Content-Disposition'])
-        download_response.close()
+        # Consume via the test client's wrapper; calling close() directly fires
+        # request_finished inside the test transaction and drops the PostgreSQL
+        # connection.
+        self.assertEqual(b''.join(download_response.streaming_content), b'%PDF-1.4\ncontent')
 
         self.client.force_login(self.outsider)
         self.assertEqual(self.client.get(download_url).status_code, 404)
@@ -341,3 +355,73 @@ class AttachmentSecurityTests(TestCase):
         })
         self.assertEqual(response.status_code, 302)
         self.assertFalse(Attachment.objects.filter(task=other_task).exists())
+
+
+class WorkspaceTimezoneTests(TestCase):
+    """Dates follow Organization.timezone, not UTC."""
+
+    def setUp(self):
+        from datetime import datetime, timezone as dt_timezone
+        self.org = Organization.objects.create(name='Kolkata team', timezone='Asia/Kolkata')
+        self.user = create_user('ist', password='safe-password', role=Role.ADMIN,
+                                organization=self.org)
+        self.project = Project.objects.create(name='P', key='P', owner=self.user,
+                                              organization=self.org)
+        # 20:00 UTC on 10 Dec is already 01:30 on 11 Dec in India.
+        self.utc_now = datetime(2026, 12, 10, 20, 0, tzinfo=dt_timezone.utc)
+
+    def test_overdue_uses_the_workspace_day(self):
+        from datetime import date
+        from unittest.mock import patch
+        from zoneinfo import ZoneInfo
+        task = Task.objects.create(title='Due 10 Dec', project=self.project,
+                                   due_date=date(2026, 12, 10))
+        with patch('django.utils.timezone.now', return_value=self.utc_now):
+            self.assertFalse(task.is_overdue)  # still 10 Dec in UTC
+            with timezone.override(ZoneInfo('Asia/Kolkata')):
+                self.assertTrue(task.is_overdue)  # 11 Dec in the workspace
+
+    def test_middleware_activates_workspace_timezone_for_the_request(self):
+        from django.test import RequestFactory
+        from accounts.middleware import WorkspaceTimezoneMiddleware
+        seen = []
+        middleware = WorkspaceTimezoneMiddleware(
+            lambda request: seen.append(timezone.get_current_timezone_name()))
+        request = RequestFactory().get('/')
+        request.user = self.user
+        middleware(request)
+        self.assertEqual(seen, ['Asia/Kolkata'])
+        self.assertEqual(timezone.get_current_timezone_name(), 'UTC')  # reset afterwards
+
+    def test_unknown_workspace_timezone_falls_back_to_utc(self):
+        from django.test import RequestFactory
+        from accounts.middleware import WorkspaceTimezoneMiddleware
+        self.org.timezone = 'Not/AZone'
+        self.org.save()
+        seen = []
+        middleware = WorkspaceTimezoneMiddleware(
+            lambda request: seen.append(timezone.get_current_timezone_name()))
+        request = RequestFactory().get('/')
+        request.user = User.objects.get(pk=self.user.pk)
+        middleware(request)
+        self.assertEqual(seen, ['UTC'])
+
+    def test_dashboard_counts_completions_on_the_workspace_day(self):
+        import json
+        from unittest.mock import patch
+        from datetime import timedelta
+        task = Task.objects.create(title='Done late', project=self.project,
+                                   status=Task.Status.DONE)
+        # Completed at 19:00 UTC on 10 Dec = 00:30 on 11 Dec in India.
+        Task.objects.filter(pk=task.pk).update(completed_at=self.utc_now - timedelta(hours=1))
+        self.client.force_login(self.user)
+        with patch('django.utils.timezone.now', return_value=self.utc_now):
+            charts = json.loads(self.client.get(reverse('dashboard:home')).context['charts_json'])
+        trend = dict(zip(charts['trend']['labels'], charts['trend']['data']))
+        self.assertEqual(trend['11 Dec'], 1)
+        self.assertEqual(trend['10 Dec'], 0)
+
+    def test_task_list_resets_unknown_category_filter(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('tasks:task_list'), {'category': 'Bogus'})
+        self.assertEqual(response.context['filters']['category'], '')

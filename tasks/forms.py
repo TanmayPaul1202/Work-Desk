@@ -9,6 +9,21 @@ from accounts.models import User
 from .models import Attachment, Comment, Project, Task
 
 
+UPLOADS_DISABLED_MESSAGE = (
+    'File uploads are not available because file storage is not configured. '
+    'You can still add a note.'
+)
+
+
+def upload_help(field):
+    """Explain the size limit, or disable the input when uploads are off."""
+    if settings.UPLOADS_ENABLED:
+        field.help_text = f'Up to {settings.MAX_UPLOAD_MB} MB.'
+    else:
+        field.disabled = True
+        field.help_text = UPLOADS_DISABLED_MESSAGE
+
+
 class ProjectForm(forms.ModelForm):
     description = forms.CharField(required=False, max_length=10000, widget=forms.Textarea(
         attrs={'class': 'form-control', 'rows': 3}
@@ -131,14 +146,21 @@ class AttachmentForm(forms.ModelForm):
                                           'placeholder': 'Add a note or describe your update / work…'}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        upload_help(self.fields['file'])
+
     def clean(self):
         cleaned = super().clean()
         uploaded = cleaned.get('file')
         if not uploaded and not cleaned.get('note', '').strip():
             raise forms.ValidationError('Attach a file or write a note (or both).')
         if uploaded:
+            if not settings.UPLOADS_ENABLED:
+                self.add_error('file', UPLOADS_DISABLED_MESSAGE)
+                return cleaned
             if uploaded.size > settings.MAX_ATTACHMENT_SIZE:
-                self.add_error('file', 'The maximum attachment size is 10 MB.')
+                self.add_error('file', f'The maximum attachment size is {settings.MAX_UPLOAD_MB} MB.')
             ext = os.path.splitext(uploaded.name)[1].lower()
             if ext not in self.ALLOWED_EXTENSIONS:
                 self.add_error('file', 'This file type is not allowed.')

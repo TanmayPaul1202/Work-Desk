@@ -15,6 +15,13 @@ from . import supabase_auth
 from django.utils import timezone
 
 
+SUPABASE_TEST_SETTINGS = {
+    'SUPABASE_URL': 'https://project.supabase.example',
+    'SUPABASE_ANON_KEY': 'anon-key',
+    'PUBLIC_BASE_URL': 'https://workdesk.example',
+}
+
+
 def create_user(*args, **kwargs):
     kwargs.setdefault(
         'organization',
@@ -425,7 +432,9 @@ class AccountSecurityTests(TestCase):
         response = self.client.get(reverse('accounts:user_create'))
         self.assertRedirects(response, reverse('dashboard:home'))
 
-    def test_manager_can_create_member_with_required_password_and_no_role_choice(self):
+    @override_settings(**SUPABASE_TEST_SETTINGS)
+    @patch('accounts.invitations.supabase_auth.send_magic_link')
+    def test_manager_can_create_member_who_is_invited_by_email(self, send_link):
         manager = create_user('manager', password='safe-password', role=Role.MANAGER)
         self.client.force_login(manager)
         create_url = reverse('accounts:user_create')
@@ -433,32 +442,34 @@ class AccountSecurityTests(TestCase):
         response = self.client.get(create_url)
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, 'name="role"')
+        self.assertNotContains(response, 'name="password1"')
         self.assertContains(response, 'Add a team member')
 
-        form_data = {
+        response = self.client.post(create_url, {
             'username': 'new-member',
             'first_name': 'New',
             'last_name': 'Member',
             'email': 'new-member@example.com',
             'job_title': '',
             'role': Role.ADMIN,
-            'password1': 'A-Strong-Passphrase-531!',
-            'password2': 'A-Strong-Passphrase-531!',
-        }
-        response = self.client.post(create_url, {**form_data, 'password1': '', 'password2': ''})
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(User.objects.filter(username='new-member').exists())
-
-        response = self.client.post(create_url, form_data)
+        })
         self.assertRedirects(response, reverse('dashboard:home'))
         member = User.objects.get(username='new-member')
         self.assertEqual(member.role, Role.MEMBER)
         self.assertEqual(member.organization_id, manager.organization_id)
-        self.assertTrue(member.check_password(form_data['password1']))
+        self.assertFalse(member.has_usable_password())
+        self.assertIsNone(member.supabase_auth_id)
         self.assertFalse(member.is_staff)
         self.assertFalse(member.is_superuser)
+        send_link.assert_called_once_with(
+            'new-member@example.com',
+            redirect_to='https://workdesk.example/account/set-password/',
+            create_user=True,
+        )
 
-    def test_admin_can_create_account_with_selected_role_and_password(self):
+    @override_settings(**SUPABASE_TEST_SETTINGS)
+    @patch('accounts.invitations.supabase_auth.send_magic_link')
+    def test_admin_can_create_account_with_selected_role(self, send_link):
         admin = create_user('admin', password='safe-password', role=Role.ADMIN)
         self.client.force_login(admin)
         create_url = reverse('accounts:user_create')
@@ -473,15 +484,38 @@ class AccountSecurityTests(TestCase):
             'email': 'new-manager@example.com',
             'role': Role.MANAGER,
             'job_title': '',
-            'password1': 'A-Strong-Passphrase-531!',
-            'password2': 'A-Strong-Passphrase-531!',
         })
 
         self.assertRedirects(response, reverse('accounts:user_list'))
         manager = User.objects.get(username='new-manager')
         self.assertEqual(manager.role, Role.MANAGER)
         self.assertEqual(manager.organization_id, admin.organization_id)
-        self.assertTrue(manager.check_password('A-Strong-Passphrase-531!'))
+        self.assertFalse(manager.has_usable_password())
+        send_link.assert_called_once()
+
+    def test_account_creation_is_refused_when_invitations_are_not_configured(self):
+        admin = create_user('admin', password='safe-password', role=Role.ADMIN)
+        self.client.force_login(admin)
+        response = self.client.post(reverse('accounts:user_create'), {
+            'username': 'nobody', 'first_name': 'No', 'last_name': 'Body',
+            'email': 'nobody@example.com', 'role': Role.MEMBER, 'job_title': '',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Account emails are not configured yet')
+        self.assertFalse(User.objects.filter(username='nobody').exists())
+
+    @override_settings(**SUPABASE_TEST_SETTINGS)
+    @patch('accounts.invitations.supabase_auth.send_magic_link')
+    def test_account_is_kept_with_warning_when_invitation_email_fails(self, send_link):
+        send_link.side_effect = supabase_auth.SupabaseAuthError('Too many requests were sent.')
+        admin = create_user('admin', password='safe-password', role=Role.ADMIN)
+        self.client.force_login(admin)
+        response = self.client.post(reverse('accounts:user_create'), {
+            'username': 'late-invite', 'first_name': 'Late', 'last_name': 'Invite',
+            'email': 'late@example.com', 'role': Role.MEMBER, 'job_title': '',
+        }, follow=True)
+        self.assertTrue(User.objects.filter(username='late-invite').exists())
+        self.assertContains(response, 'could not be sent')
 
     def test_workspace_admin_cannot_list_or_edit_another_workspaces_users(self):
         admin = create_user('workspace-admin', password='safe-password', role=Role.ADMIN)
@@ -501,7 +535,9 @@ class AccountSecurityTests(TestCase):
             404,
         )
 
-    def test_free_plan_allows_twenty_accounts_and_blocks_the_next_one(self):
+    @override_settings(**SUPABASE_TEST_SETTINGS)
+    @patch('accounts.invitations.supabase_auth.send_magic_link')
+    def test_free_plan_allows_twenty_accounts_and_blocks_the_next_one(self, send_link):
         admin = create_user('seat-admin', password='safe-password', role=Role.ADMIN)
         for index in range(18):
             create_user(
@@ -519,8 +555,6 @@ class AccountSecurityTests(TestCase):
             'email': 'twentieth@example.com',
             'role': Role.MEMBER,
             'job_title': '',
-            'password1': 'A-Strong-Passphrase-531!',
-            'password2': 'A-Strong-Passphrase-531!',
         })
         self.assertRedirects(response, reverse('accounts:user_list'))
         self.assertEqual(admin.organization.users.count(), 20)
@@ -534,8 +568,6 @@ class AccountSecurityTests(TestCase):
             'email': 'twenty-first@example.com',
             'role': Role.MEMBER,
             'job_title': '',
-            'password1': 'A-Strong-Passphrase-531!',
-            'password2': 'A-Strong-Passphrase-531!',
         })
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Free (20 seats) limit of 20 accounts')
@@ -617,3 +649,69 @@ class AccountSecurityTests(TestCase):
         self.assertEqual(Project.objects.filter(is_demo=True).count(), 5)
         self.assertEqual(Task.objects.filter(is_demo=True).count(), first_demo_count)
         self.assertTrue(Task.objects.filter(pk=task.pk).exists())
+
+
+class PolicyAndEmailRegressionTests(TestCase):
+    def test_outdated_policy_acceptance_shows_form_instead_of_redirect_loop(self):
+        user = create_user(
+            'old-policy', password='safe-password',
+            legal_acceptance_version='2000-01-01',
+        )
+        self.client.force_login(user)
+        dashboard = self.client.get(reverse('dashboard:home'))
+        self.assertRedirects(dashboard, reverse('accounts:accept_policies'))
+        page = self.client.get(reverse('accounts:accept_policies'))
+        self.assertEqual(page.status_code, 200)
+
+        accepted = self.client.post(reverse('accounts:accept_policies'), {'accept_legal': 'on'})
+        self.assertRedirects(accepted, reverse('dashboard:home'), fetch_redirect_response=False)
+        user.refresh_from_db()
+        self.assertEqual(user.legal_acceptance_version, LEGAL_POLICY_VERSION)
+
+    def _profile_post(self, email):
+        return self.client.post(reverse('accounts:profile'), {
+            'first_name': 'Pat', 'last_name': 'Lee', 'email': email,
+            'job_title': '', 'phone': '', 'bio': '', 'color': '',
+        })
+
+    def test_profile_rejects_email_used_by_another_account(self):
+        create_user('taken', email='taken@example.com')
+        user = create_user('pat', email='pat@example.com', password='safe-password')
+        self.client.force_login(user)
+        response = self._profile_post('TAKEN@example.com')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Another account already uses this email.')
+        user.refresh_from_db()
+        self.assertEqual(user.email, 'pat@example.com')
+
+    def test_supabase_linked_email_cannot_be_changed(self):
+        user = create_user(
+            'linked', email='linked@example.com',
+            supabase_auth_id='12345678-1234-5678-1234-567812345678',
+        )
+        self.client.force_login(user)
+        response = self._profile_post('changed@example.com')
+        self.assertRedirects(response, reverse('accounts:profile'))
+        user.refresh_from_db()
+        self.assertEqual(user.email, 'linked@example.com')
+
+    def test_database_rejects_case_insensitive_duplicate_email(self):
+        from django.db import IntegrityError, transaction
+        create_user('first', email='dup@example.com')
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            create_user('second', email='DUP@example.com')
+        create_user('blank-one', email='')
+        create_user('blank-two', email='')  # blank emails stay allowed
+
+    @override_settings(CONTACT_EMAIL='privacy@example.com',
+                       EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+    def test_signed_out_privacy_request_is_forwarded_to_contact_email(self):
+        from django.core import mail
+        response = self.client.post(reverse('accounts:privacy_request'), {
+            'name': 'Visitor', 'email': 'visitor@example.com', 'kind': 'ACCESS',
+            'details': 'Please send me a copy of my data.', 'consent': 'on',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['privacy@example.com'])
+        self.assertEqual(mail.outbox[0].reply_to, ['visitor@example.com'])

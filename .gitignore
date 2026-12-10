@@ -44,3 +44,4 @@ tms_final_thumbnail_1280x720.png
 Thumbs.db
 .idea/
 .vscode/
+.venv-old-*/

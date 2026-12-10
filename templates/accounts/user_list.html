@@ -126,6 +126,7 @@
                     <td>
                         {% if u.is_active %}
                         <span class="chip" style="background:#dcfce7;color:#16a34a"><span class="badge-dot" style="background:#16a34a"></span>Active</span>
+                        {% if not u.supabase_auth_id and not u.is_demo %}<span class="chip" style="background:#fef3c7;color:#92400e" title="Has not set a Supabase password yet">Invite pending</span>{% endif %}
                         {% else %}
                         <span class="chip" style="background:#fee2e2;color:#dc2626"><span class="badge-dot" style="background:#dc2626"></span>Inactive</span>
                         {% endif %}
@@ -133,6 +134,12 @@
                     <td class="text-end pe-4">
                         <div class="d-inline-flex gap-1">
                             <a href="{% url 'accounts:user_edit' u.pk %}" class="btn btn-sm btn-ghost" aria-label="Edit {{ u.display_name }}"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
+                            {% if u.is_active and u.email and not u.is_demo %}
+                            <form method="post" action="{% url 'accounts:user_send_password_email' u.pk %}" class="d-inline">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-ghost" title="{% if u.supabase_auth_id %}Send password reset email{% else %}Send invitation email{% endif %}" aria-label="{% if u.supabase_auth_id %}Send password reset email to{% else %}Send invitation email to{% endif %} {{ u.display_name }}"><i class="fa-solid fa-envelope" aria-hidden="true"></i></button>
+                            </form>
+                            {% endif %}
                             {% if u != request.user %}
                             <form method="post" action="{% url 'accounts:user_toggle_active' u.pk %}" class="d-inline">
                                 {% csrf_token %}

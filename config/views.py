@@ -1,12 +1,11 @@
-from django.db import DatabaseError, connection
-from django.http import JsonResponse
-from django.views.decorators.http import require_GET
-from django.conf import settings
-from django.http import HttpResponse
-from django.urls import reverse
-from django.shortcuts import render
 from xml.sax.saxutils import escape
+
 from django.conf import settings
+from django.db import DatabaseError, connection
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import render
+from django.urls import reverse
+from django.views.decorators.http import require_GET
 
 
 PUBLIC_SITEMAP_PATHS = ('accounts:home', 'accounts:about', 'accounts:contact',

@@ -5,7 +5,6 @@ from django.contrib.auth.views import LoginView, LogoutView, redirect_to_login
 from django.conf import settings
 from django.core.paginator import Paginator
 from django.core.mail import EmailMessage
-from django.core.signing import salted_hmac
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -25,35 +24,23 @@ from django.views.decorators.http import require_GET, require_POST
 
 from tasks.models import Task
 
-from .forms import (AdminUserEditForm, ContactForm, LoginForm,
+from .forms import (AdminUserEditForm, ContactForm, ForgotPasswordForm, LoginForm,
                     LEGAL_POLICY_VERSION, PolicyAcceptanceForm,
-                    PrivacyRequestForm, ProfileForm, UserCreateForm,
+                    PrivacyRequestForm, ProfileForm, SupabaseSetPasswordForm,
+                    UserCreateForm,
                     organization_seat_limit_message,
                     WorkspaceAdminForm, WorkspaceDetailsForm)
 from .models import (
-    ContactRateLimit, Organization, PendingWorkspaceSignup, PrivacyRequest,
-    RateLimitAttempt, Role, User,
+    Organization, PendingWorkspaceSignup, PrivacyRequest, Role, User,
 )
-from . import supabase_auth
+from . import invitations, ratelimit, supabase_auth
 
 logger = logging.getLogger(__name__)
 
 
 def _record_limited_request(request, scope, *, limit, window):
     """Record an IP-scoped request using only a keyed digest, never the IP."""
-    ip = request.META.get('REMOTE_ADDR', 'unknown')
-    digest = salted_hmac(f'public-request-{scope}', ip, secret=settings.SECRET_KEY,
-                         algorithm='sha256').hexdigest()
-    now = timezone.now()
-    cutoff = now - window
-    RateLimitAttempt.objects.filter(created_at__lt=now - timedelta(hours=1)).delete()
-    recent = RateLimitAttempt.objects.filter(
-        scope=scope, ip_digest=digest, created_at__gte=cutoff,
-    ).count()
-    if recent >= limit:
-        return False
-    RateLimitAttempt.objects.create(scope=scope, ip_digest=digest)
-    return True
+    return ratelimit.hit(request, scope, limit=limit, window=window)
 
 
 def home(request):
@@ -69,16 +56,10 @@ def about(request):
 
 def contact(request):
     form = ContactForm(request.POST or None)
-    cutoff = timezone.now() - timedelta(hours=1)
-    ContactRateLimit.objects.filter(created_at__lt=cutoff).delete()
     if request.method == 'POST':
-        ip = request.META.get('REMOTE_ADDR', 'unknown')
-        digest = salted_hmac('contact-rate-limit', ip, secret=settings.SECRET_KEY,
-                             algorithm='sha256').hexdigest()
-        if ContactRateLimit.objects.filter(ip_digest=digest, created_at__gte=cutoff).count() >= 3:
+        if not ratelimit.hit(request, 'contact', limit=3, window=timedelta(hours=1)):
             form.add_error(None, 'Please wait before sending another message.')
             return render(request, 'accounts/contact.html', {'form': form}, status=429)
-        ContactRateLimit.objects.create(ip_digest=digest)
         if form.is_valid():
             if not form.cleaned_data['website']:
                 if not settings.CONTACT_EMAIL:
@@ -145,6 +126,8 @@ def privacy_request(request):
             item = form.save(commit=False)
             item.user = request.user if request.user.is_authenticated else None
             item.save()
+            if item.user is None:
+                _notify_unlinked_privacy_request(item)
             messages.success(request, f'Your privacy request was recorded. Reference: {item.pk}.')
             return redirect('accounts:privacy_request')
     else:
@@ -152,9 +135,29 @@ def privacy_request(request):
     return render(request, 'legal/privacy_request.html', {'form': form})
 
 
+def _notify_unlinked_privacy_request(item):
+    """Signed-out requests belong to no workspace, so no admin screen shows
+    them; forward them to the operator contact address instead."""
+    if not settings.CONTACT_EMAIL:
+        logger.warning('Privacy request %s has no workspace and DJANGO_CONTACT_EMAIL is not set.', item.pk)
+        return
+    try:
+        EmailMessage(
+            subject=f'WorkDesk privacy request #{item.pk}: {item.get_kind_display()}',
+            body=(f'Reference: {item.pk}\nFrom: {item.name} <{item.email}>\n'
+                  f'Type: {item.get_kind_display()}\n\n{strip_tags(item.details)}'),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[settings.CONTACT_EMAIL],
+            reply_to=[item.email],
+        ).send(fail_silently=False)
+    except Exception:
+        logger.exception('Unable to forward privacy request %s', item.pk)
+
+
 @login_required
 def accept_policies(request):
-    if request.user.legal_acceptance_at:
+    if (request.user.legal_acceptance_at
+            and request.user.legal_acceptance_version == LEGAL_POLICY_VERSION):
         return redirect('dashboard:home')
     if request.method == 'POST':
         form = PolicyAcceptanceForm(request.POST)
@@ -176,18 +179,8 @@ class AppLoginView(LoginView):
     LOGIN_WINDOW = timedelta(minutes=15)
     LOGIN_LIMIT = 10
 
-    def _ip_digest(self):
-        ip = self.request.META.get('REMOTE_ADDR', 'unknown')
-        return salted_hmac('login-rate-limit', ip, secret=settings.SECRET_KEY,
-                           algorithm='sha256').hexdigest()
-
     def post(self, request, *args, **kwargs):
-        self._rate_limit_digest = self._ip_digest()
-        cutoff = timezone.now() - self.LOGIN_WINDOW
-        RateLimitAttempt.objects.filter(created_at__lt=timezone.now() - timedelta(hours=1)).delete()
-        if RateLimitAttempt.objects.filter(
-            scope='login', ip_digest=self._rate_limit_digest, created_at__gte=cutoff
-        ).count() >= self.LOGIN_LIMIT:
+        if ratelimit.recent_count(request, 'login', self.LOGIN_WINDOW) >= self.LOGIN_LIMIT:
             self._rate_blocked = True
             messages.error(request, 'Too many sign-in attempts. Please wait 15 minutes and try again.')
             return self.form_invalid(self.get_form())
@@ -217,9 +210,7 @@ class AppLoginView(LoginView):
         if not (provider_user.get('email_confirmed_at') or provider_user.get('confirmed_at')):
             form.add_error(None, 'Verify your email address before signing in.')
             return self.form_invalid(form)
-        RateLimitAttempt.objects.filter(
-            scope='login', ip_digest=self._rate_limit_digest,
-        ).delete()
+        ratelimit.clear(request, 'login')
         login(
             request, supabase_user,
             backend='django.contrib.auth.backends.ModelBackend',
@@ -231,16 +222,11 @@ class AppLoginView(LoginView):
         if (not getattr(self, '_rate_blocked', False) and form.is_bound
                 and form.cleaned_data.get('username')
                 and form.cleaned_data.get('password') and form.get_user() is None):
-            digest = getattr(self, '_rate_limit_digest', self._ip_digest())
-            cutoff = timezone.now() - self.LOGIN_WINDOW
-            RateLimitAttempt.objects.filter(scope='login', ip_digest=digest,
-                                            created_at__lt=cutoff).delete()
-            RateLimitAttempt.objects.create(scope='login', ip_digest=digest)
+            ratelimit.record(self.request, 'login')
         return super().form_invalid(form)
 
     def form_valid(self, form):
-        digest = getattr(self, '_rate_limit_digest', self._ip_digest())
-        RateLimitAttempt.objects.filter(scope='login', ip_digest=digest).delete()
+        ratelimit.clear(self.request, 'login')
         return super().form_valid(form)
 
     def get_context_data(self, **kwargs):
@@ -410,7 +396,27 @@ def signup(request):
     request.session.pop('pending_workspace_signup_token', None)
     return render(request, 'accounts/signup_confirmation.html', {
         'email': form.cleaned_data['email'],
+        'inbox': _webmail_link(form.cleaned_data['email']),
     })
+
+
+WEBMAIL_PROVIDERS = {
+    'gmail.com': ('Gmail', 'https://mail.google.com/'),
+    'googlemail.com': ('Gmail', 'https://mail.google.com/'),
+    'outlook.com': ('Outlook', 'https://outlook.live.com/mail/'),
+    'hotmail.com': ('Outlook', 'https://outlook.live.com/mail/'),
+    'live.com': ('Outlook', 'https://outlook.live.com/mail/'),
+    'yahoo.com': ('Yahoo Mail', 'https://mail.yahoo.com/'),
+    'icloud.com': ('iCloud Mail', 'https://www.icloud.com/mail/'),
+    'proton.me': ('Proton Mail', 'https://mail.proton.me/'),
+    'protonmail.com': ('Proton Mail', 'https://mail.proton.me/'),
+}
+
+
+def _webmail_link(email):
+    """A shortcut to the person's webmail for well-known providers, else None."""
+    provider = WEBMAIL_PROVIDERS.get(email.rsplit('@', 1)[-1].lower())
+    return {'name': provider[0], 'url': provider[1]} if provider else None
 
 
 def _render_signup(
@@ -720,7 +726,13 @@ def user_create(request):
             request.POST, manager_mode=manager_mode,
             organization=request.user.organization,
         )
-        if form.is_valid():
+        invite_ready = True
+        try:
+            invitations.ensure_configured(request)
+        except invitations.InvitationError as error:
+            invite_ready = False
+            form.add_error(None, error.public_message)
+        if invite_ready and form.is_valid():
             user = None
             try:
                 with transaction.atomic():
@@ -742,7 +754,21 @@ def user_create(request):
                     raise
             else:
                 if user is not None:
-                    messages.success(request, f'User “{user.display_name}” created successfully.')
+                    try:
+                        invitations.send_account_email(request, user)
+                    except invitations.InvitationError as error:
+                        messages.warning(
+                            request,
+                            f'User “{user.display_name}” was created, but the invitation email '
+                            f'could not be sent: {error.public_message} '
+                            'An administrator can resend it from the Users page.',
+                        )
+                    else:
+                        messages.success(
+                            request,
+                            f'User “{user.display_name}” created. We emailed {user.email} '
+                            'a link to choose a password.',
+                        )
                     return redirect('dashboard:home' if manager_mode else 'accounts:user_list')
     else:
         form = UserCreateForm(
@@ -880,3 +906,157 @@ def privacy_request_update(request, pk):
         item.save(update_fields=['status', 'updated_at'])
         messages.success(request, 'Privacy request status updated.')
     return redirect('accounts:privacy_requests_admin')
+
+
+# ---------------------------------------------------------------------------
+# Supabase password emails: invitations, resets and the set-password page
+# ---------------------------------------------------------------------------
+
+@login_required
+@require_POST
+def user_send_password_email(request, pk):
+    """Admin action: (re)send the invitation or password-reset email."""
+    guard = _admin_only(request)
+    if guard:
+        return guard
+    target = get_object_or_404(User, pk=pk, organization=request.user.organization)
+    if not invitations.is_invitable(target):
+        messages.error(request, 'Only active, non-demo accounts with an email address can receive sign-in emails.')
+        return redirect('accounts:user_list')
+    if not ratelimit.hit(request, 'invite', limit=20, window=timedelta(hours=1)):
+        messages.error(request, 'Too many emails were sent recently. Please try again later.')
+        return redirect('accounts:user_list')
+    try:
+        invitations.send_account_email(request, target)
+    except invitations.InvitationError as error:
+        messages.error(request, f'The email could not be sent: {error.public_message}')
+    else:
+        kind = 'password reset' if target.supabase_auth_id else 'invitation'
+        messages.success(request, f'Sent a {kind} email to {target.email}.')
+    return redirect('accounts:user_list')
+
+
+@login_required
+@require_POST
+def profile_password_email(request):
+    """Let a signed-in person change their password through an email link."""
+    if not invitations.is_invitable(request.user):
+        messages.error(request, 'This account cannot receive password emails.')
+        return redirect('accounts:profile')
+    if not ratelimit.hit(request, 'forgot', limit=5, window=timedelta(hours=1)):
+        messages.error(request, 'Too many emails were requested. Please try again later.')
+        return redirect('accounts:profile')
+    try:
+        invitations.send_account_email(request, request.user)
+    except invitations.InvitationError as error:
+        messages.error(request, f'The email could not be sent: {error.public_message}')
+    else:
+        messages.success(request, f'We emailed {request.user.email} a link to set a new password.')
+    return redirect('accounts:profile')
+
+
+def forgot_password(request):
+    form = ForgotPasswordForm(request.POST or None)
+    if request.method == 'POST':
+        if not ratelimit.hit(request, 'forgot', limit=5, window=timedelta(hours=1)):
+            form.add_error(None, 'Too many requests. Please wait and try again later.')
+            return render(request, 'accounts/forgot_password.html', {'form': form}, status=429)
+        try:
+            invitations.ensure_configured(request)
+        except invitations.InvitationError as error:
+            form.add_error(None, error.public_message)
+            return render(request, 'accounts/forgot_password.html', {'form': form}, status=503)
+        if form.is_valid():
+            user = User.objects.filter(
+                email__iexact=form.cleaned_data['email'], is_active=True, is_demo=False,
+            ).first()
+            if user:
+                try:
+                    invitations.send_account_email(request, user)
+                except invitations.InvitationError:
+                    # Same response either way, so the page never reveals
+                    # which addresses have accounts.
+                    logger.warning('Password email could not be sent for user %s', user.pk)
+            return render(request, 'accounts/forgot_password.html', {
+                'form': ForgotPasswordForm(), 'sent_to': form.cleaned_data['email'],
+            })
+    return render(request, 'accounts/forgot_password.html', {'form': form})
+
+
+def _set_password_error(request, message, *, status=400):
+    return render(request, 'accounts/set_password.html', {
+        'form': SupabaseSetPasswordForm(), 'link_error': message,
+    }, status=status)
+
+
+def set_password(request):
+    """Landing page for Supabase invitation and recovery links.
+
+    Supabase puts the session in the URL fragment, which never reaches the
+    server; the page's script copies it into the form. On submit the token is
+    checked with Supabase, the password is changed there, and the WorkDesk
+    account is linked to the Supabase user.
+    """
+    if request.method != 'POST':
+        return render(request, 'accounts/set_password.html', {'form': SupabaseSetPasswordForm()})
+
+    if not ratelimit.hit(request, 'setpw', limit=10, window=timedelta(minutes=15)):
+        return _set_password_error(request, 'Too many attempts. Please wait and try again.', status=429)
+
+    reopen = 'This link is invalid or has expired. Request a new one from the sign-in page.'
+    access_token = request.POST.get('access_token', '')
+    if not access_token or len(access_token) > 8192:
+        return _set_password_error(request, reopen)
+    try:
+        provider_user = supabase_auth.get_user(access_token)
+    except supabase_auth.SupabaseAuthError:
+        return _set_password_error(request, reopen)
+    # Only accept sessions that came from an email link: a password sign-up
+    # alone (e.g. with email auto-confirm on) must not claim someone's account.
+    if not supabase_auth.session_methods(access_token) & supabase_auth.EMAIL_LINK_METHODS:
+        return _set_password_error(request, reopen)
+    email = (provider_user.get('email') or '').strip()
+    if not email or not (provider_user.get('email_confirmed_at') or provider_user.get('confirmed_at')):
+        return _set_password_error(request, reopen)
+    try:
+        auth_id = uuid.UUID(str(provider_user.get('id')))
+    except (ValueError, TypeError, AttributeError):
+        return _set_password_error(request, reopen)
+
+    user = (User.objects.filter(supabase_auth_id=auth_id).first()
+            or User.objects.filter(supabase_auth_id__isnull=True, email__iexact=email).first())
+    if user is None or not user.is_active or user.is_demo:
+        return _set_password_error(
+            request,
+            'No active WorkDesk account uses this email address. Ask your workspace administrator for access.',
+            status=404,
+        )
+
+    form = SupabaseSetPasswordForm(request.POST, user=user)
+    if not form.is_valid():
+        return render(request, 'accounts/set_password.html', {'form': form, 'account_email': email})
+    try:
+        supabase_auth.update_password(access_token, form.cleaned_data['password1'])
+    except supabase_auth.SupabaseAuthError as error:
+        form.add_error(None, error.public_message)
+        return render(request, 'accounts/set_password.html', {'form': form, 'account_email': email})
+
+    try:
+        with transaction.atomic():
+            user = User.objects.select_for_update().get(pk=user.pk)
+            if user.supabase_auth_id not in (None, auth_id):
+                raise IntegrityError('Account is linked to a different sign-in.')
+            user.supabase_auth_id = auth_id
+            # Supabase now owns the password; retire any legacy Django one.
+            user.set_unusable_password()
+            user.save(update_fields=['supabase_auth_id', 'password'])
+    except IntegrityError:
+        return _set_password_error(
+            request, 'This sign-in is already linked to another WorkDesk account. Contact support.',
+            status=409,
+        )
+
+    ratelimit.clear(request, 'login')
+    login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+    messages.success(request, 'Your password is set. Welcome to WorkDesk!')
+    return redirect('dashboard:home')

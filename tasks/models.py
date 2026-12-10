@@ -123,7 +123,7 @@ class Task(models.Model):
     @property
     def is_overdue(self):
         return (self.due_date and self.status != self.Status.DONE
-                and self.due_date < timezone.now().date())
+                and self.due_date < timezone.localdate())
 
     @property
     def priority_rank(self):

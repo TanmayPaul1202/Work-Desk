@@ -11,7 +11,7 @@
         <h2 class="fw-head mb-0">
             {% if mode == 'create' and is_manager %}<i class="fa-solid fa-user-plus me-2 text-primary-c"></i>Add a team member{% elif mode == 'create' %}<i class="fa-solid fa-user-plus me-2 text-primary-c"></i>Add a new user{% else %}<i class="fa-solid fa-user-pen me-2 text-primary-c"></i>Edit {{ target.display_name }}{% endif %}
         </h2>
-        <p class="text-muted mb-0">{% if mode == 'create' and is_manager %}Create a team account and set its sign-in password.{% elif mode == 'create' %}Create an account and assign a role.{% else %}Update details, role and account access.{% endif %}</p>
+        <p class="text-muted mb-0">{% if mode == 'create' and is_manager %}Create a team account. We’ll email them a link to choose their password.{% elif mode == 'create' %}Create an account and assign a role. We’ll email them a link to choose their password.{% else %}Update details, role and account access.{% endif %}</p>
     </div>
 </div>
 
@@ -80,18 +80,6 @@
                     </div>
                     {% endif %}
 
-                    {% if mode == 'create' %}
-                    <div class="col-md-6">
-                        <label class="form-label" for="{{ form.password1.id_for_label }}">Password</label>
-                        {{ form.password1 }}
-                        {% for e in form.password1.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label" for="{{ form.password2.id_for_label }}">Confirm password</label>
-                        {{ form.password2 }}
-                        {% for e in form.password2.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
-                    </div>
-                    {% endif %}
                 </div>
 
                 <div class="d-flex gap-2 mt-4">

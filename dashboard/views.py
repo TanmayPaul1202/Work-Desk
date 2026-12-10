@@ -11,6 +11,8 @@ from ai_assistant import engine
 from tasks.models import Activity, Project, Task
 from tasks.views import _visible_projects, _visible_tasks
 
+from .stats import TaskStats
+
 
 # --------------------------------------------------------------------------
 # Blue / white / yellow palette (matches the requested dashboard design)
@@ -39,7 +41,7 @@ STATUS_ORDER = [Task.Status.DONE, Task.Status.IN_PROGRESS, Task.Status.REVIEW, T
 
 
 # --------------------------------------------------------------------------
-# Small helpers
+# Small helpers (all take a TaskStats; counting happens in the database)
 # --------------------------------------------------------------------------
 def _delta(curr, prev):
     """Return (percent_change, is_up). Percent rounded to 1 decimal."""
@@ -50,65 +52,27 @@ def _delta(curr, prev):
     return round(pct, 1), curr >= prev
 
 
-def _count_between(tasks, field, start, end):
-    n = 0
-    for t in tasks:
-        value = getattr(t, field)
-        if value and start <= value < end:
-            n += 1
-    return n
-
-
-def _monthly_trend(tasks, months=6):
+def _monthly_trend(stats):
     """Completed tasks per month for the last N months."""
-    today = timezone.now().date().replace(day=1)
-    buckets = []
-    y, m = today.year, today.month
-    seq = []
-    for _ in range(months):
-        seq.append((y, m))
-        m -= 1
-        if m == 0:
-            m = 12
-            y -= 1
-    seq.reverse()
-    label_by = {ym: 0 for ym in seq}
-    for t in tasks:
-        if t.completed_at:
-            key = (t.completed_at.year, t.completed_at.month)
-            if key in label_by:
-                label_by[key] += 1
     import calendar
-    labels = [calendar.month_abbr[m] for (y, m) in seq]
-    data = [label_by[ym] for ym in seq]
-    return {'labels': labels, 'data': data}
-
-
-def _weekly_activity(tasks, days=7):
-    today = timezone.now().date()
-    span = [today - timedelta(days=i) for i in range(days - 1, -1, -1)]
-    created = {d: 0 for d in span}
-    completed = {d: 0 for d in span}
-    for t in tasks:
-        cd = t.created_at.date()
-        if cd in created:
-            created[cd] += 1
-        if t.completed_at:
-            dd = t.completed_at.date()
-            if dd in completed:
-                completed[dd] += 1
     return {
-        'labels': [d.strftime('%d %b') for d in span],
-        'created': [created[d] for d in span],
-        'completed': [completed[d] for d in span],
+        'labels': [calendar.month_abbr[m] for (_, m) in stats.month_keys],
+        'data': [stats.completed_by_month.get(key, 0) for key in stats.month_keys],
     }
 
 
-def _availability(tasks, bar_count=46):
-    total = len(tasks)
-    counts = {s: 0 for s in STATUS_ORDER}
-    for t in tasks:
-        counts[t.status] = counts.get(t.status, 0) + 1
+def _weekly_activity(stats, days=7):
+    span = [stats.today - timedelta(days=i) for i in range(days - 1, -1, -1)]
+    return {
+        'labels': [d.strftime('%d %b') for d in span],
+        'created': [stats.created_by_day.get(d, 0) for d in span],
+        'completed': [stats.completed_by_day.get(d, 0) for d in span],
+    }
+
+
+def _availability(stats, bar_count=46):
+    total = stats.total
+    counts = {s: stats.by_status.get(s, 0) for s in STATUS_ORDER}
     legend = [{
         'label': dict(Task.Status.choices)[s],
         'count': counts[s],
@@ -127,12 +91,10 @@ def _availability(tasks, bar_count=46):
     return {'total': total, 'legend': legend, 'bars': bars}
 
 
-def _category_breakdown(tasks, top=5):
-    counts = {}
-    for t in tasks:
-        counts[t.category] = counts.get(t.category, 0) + 1
+def _category_breakdown(stats, top=5):
+    counts = stats.by_category
     total = sum(counts.values()) or 1
-    items = sorted(counts.items(), key=lambda kv: kv[1], reverse=True)[:top]
+    items = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:top]
     rows = []
     for i, (label, count) in enumerate(items):
         rows.append({
@@ -149,7 +111,7 @@ def _category_breakdown(tasks, top=5):
     return rows, donut
 
 
-def _rating_bars(projects_qs, tasks):
+def _rating_bars(projects_qs):
     """Progress bars styled like the reference 'Overall Rating' list."""
     projects = list(projects_qs.annotate(
         t_total=Count('tasks', distinct=True),
@@ -167,31 +129,21 @@ def _rating_bars(projects_qs, tasks):
     return rows
 
 
-def _role_chart_data(tasks):
-    today = timezone.now().date()
-    days = [today - timedelta(days=offset) for offset in range(13, -1, -1)]
-    completed_by_day = {day: 0 for day in days}
-    for task in tasks:
-        if task.completed_at and task.completed_at.date() in completed_by_day:
-            completed_by_day[task.completed_at.date()] += 1
-
-    status_labels = [label for _, label in Task.Status.choices]
-    status_values = [sum(task.status == value for task in tasks) for value, _ in Task.Status.choices]
-    priority_labels = [label for _, label in Task.Priority.choices]
-    priority_values = [sum(task.priority == value for task in tasks) for value, _ in Task.Priority.choices]
+def _role_chart_data(stats):
+    days = [stats.today - timedelta(days=offset) for offset in range(13, -1, -1)]
     return {
         'trend': {
             'labels': [day.strftime('%d %b') for day in days],
-            'data': [completed_by_day[day] for day in days],
+            'data': [stats.completed_by_day.get(day, 0) for day in days],
         },
         'status': {
-            'labels': status_labels,
-            'data': status_values,
+            'labels': [label for _, label in Task.Status.choices],
+            'data': [stats.by_status.get(value, 0) for value, _ in Task.Status.choices],
             'colors': ['#94a3b8', '#2f6bff', '#f59e0b', '#22c55e'],
         },
         'priority': {
-            'labels': priority_labels,
-            'data': priority_values,
+            'labels': [label for _, label in Task.Priority.choices],
+            'data': [stats.by_priority.get(value, 0) for value, _ in Task.Priority.choices],
             'colors': ['#22c55e', '#0ea5e9', '#f59e0b', '#e11d48'],
         },
     }
@@ -204,21 +156,12 @@ def _role_kpis(rows):
     ]
 
 
-def _project_health(projects, tasks):
-    tasks_by_project = {}
-    for task in tasks:
-        tasks_by_project.setdefault(task.project_id, []).append(task)
-
+def _project_health(projects, stats):
+    counts = stats.per_project()
     rows = []
-    today = timezone.now().date()
     for project in projects:
-        project_tasks = tasks_by_project.get(project.pk, [])
-        total = len(project_tasks)
-        done = sum(task.status == Task.Status.DONE for task in project_tasks)
-        overdue = sum(
-            1 for task in project_tasks
-            if task.status != Task.Status.DONE and task.due_date and task.due_date < today
-        )
+        row = counts.get(project.pk, {'total': 0, 'done': 0, 'overdue': 0})
+        total, done, overdue = row['total'], row['done'], row['overdue']
         score = max(0, round(done / total * 100) - min(40, overdue * 10)) if total else 100
         if score >= 70:
             tone, label = 'success', 'On track'
@@ -230,40 +173,27 @@ def _project_health(projects, tasks):
     return rows
 
 
-def _kpis_and_hero(tasks):
-    now = timezone.now()
-    w1, w2 = now - timedelta(days=7), now - timedelta(days=14)
-
-    total = len(tasks)
-    done = sum(1 for t in tasks if t.status == Task.Status.DONE)
-    in_progress = sum(1 for t in tasks if t.status == Task.Status.IN_PROGRESS)
+def _kpis_and_hero(stats):
+    total, done, in_progress = stats.total, stats.done, stats.in_progress
     completion_rate = round(done / total * 100) if total else 0
 
-    new_curr = _count_between(tasks, 'created_at', w1, now)
-    new_prev = _count_between(tasks, 'created_at', w2, w1)
-    done_curr = _count_between(tasks, 'completed_at', w1, now)
-    done_prev = _count_between(tasks, 'completed_at', w2, w1)
-
-    new_pct, new_up = _delta(new_curr, new_prev)
-    done_pct, done_up = _delta(done_curr, done_prev)
-
-    total_created_curr = new_curr
-    hero_pct, hero_up = _delta(done_curr, done_prev)
+    new_pct, new_up = _delta(stats.new_curr, stats.new_prev)
+    done_pct, done_up = _delta(stats.done_curr, stats.done_prev)
 
     kpis = [
-        {'label': 'New Tasks', 'value': new_curr, 'icon': 'fa-square-plus',
+        {'label': 'New Tasks', 'value': stats.new_curr, 'icon': 'fa-square-plus',
          'delta': new_pct, 'up': new_up, 'sub': 'from last week'},
         {'label': 'In Progress', 'value': in_progress, 'icon': 'fa-bolt',
          'delta': None, 'up': True,
          'sub': f'{round(in_progress / total * 100) if total else 0}% of all tasks'},
-        {'label': 'Completed', 'value': done_curr, 'icon': 'fa-circle-check',
+        {'label': 'Completed', 'value': stats.done_curr, 'icon': 'fa-circle-check',
          'delta': done_pct, 'up': done_up, 'sub': 'week-over-week'},
     ]
     hero = {
         'value': done,
         'total': total,
-        'delta': hero_pct,
-        'up': hero_up,
+        'delta': done_pct,
+        'up': done_up,
         'rate': completion_rate,
     }
     return kpis, hero, completion_rate
@@ -272,25 +202,25 @@ def _kpis_and_hero(tasks):
 # --------------------------------------------------------------------------
 # Unified dashboard context (shared by every role)
 # --------------------------------------------------------------------------
-def _dashboard_context(request, tasks, projects_qs, *, scope_label, subtitle,
+def _dashboard_context(request, stats, open_tasks, projects_qs, *, scope_label, subtitle,
                        can_add, activity_qs, extra=None):
-    kpis, hero, completion_rate = _kpis_and_hero(tasks)
-    category_rows, category_donut = _category_breakdown(tasks)
+    kpis, hero, completion_rate = _kpis_and_hero(stats)
+    category_rows, category_donut = _category_breakdown(stats)
 
     charts = {
-        'trend6': _monthly_trend(tasks),
-        'week': _weekly_activity(tasks),
+        'trend6': _monthly_trend(stats),
+        'week': _weekly_activity(stats),
         'category': category_donut,
         'gauge': {'value': completion_rate},
-        **_role_chart_data(tasks),
+        **_role_chart_data(stats),
     }
 
     active_tasks = sorted(
-        [t for t in tasks if t.status != Task.Status.DONE],
-        key=lambda t: (-t.priority_rank, t.due_date or timezone.now().date()),
+        open_tasks,
+        key=lambda t: (-t.priority_rank, t.due_date or stats.today),
     )[:6]
-    focus_tasks = ([task for task in tasks if task.assignee_id == request.user.id]
-                   if request.user.is_member() else tasks)
+    focus_tasks = ([task for task in open_tasks if task.assignee_id == request.user.id]
+                   if request.user.is_member() else open_tasks)
 
     ctx = {
         'greeting_name': request.user.first_name or request.user.username,
@@ -300,9 +230,9 @@ def _dashboard_context(request, tasks, projects_qs, *, scope_label, subtitle,
         'kpis': kpis,
         'hero': hero,
         'completion_rate': completion_rate,
-        'availability': _availability(tasks),
+        'availability': _availability(stats),
         'category_rows': category_rows,
-        'rating_bars': _rating_bars(projects_qs, tasks),
+        'rating_bars': _rating_bars(projects_qs),
         'active_tasks': active_tasks,
         'focus_actions': engine.recommend_actions(request.user, focus_tasks),
         'can_add': can_add,
@@ -329,34 +259,36 @@ def home(request):
 
 def _member_dashboard(request):
     user = request.user
-    tasks = list(Task.objects.filter(
+    stats = TaskStats(Task.objects.filter(
         assignee=user, project__organization_id=user.organization_id,
-    ).select_related('project'))
+    ))
+    open_tasks = stats.open_tasks('project', 'assignee')
     projects_qs = _visible_projects(user).annotate(
         total=Count('tasks', distinct=True),
         completed=Count('tasks', filter=Q(tasks__status=Task.Status.DONE), distinct=True),
     )
     projects = list(projects_qs)
-    today = timezone.now().date()
-    open_tasks = [task for task in tasks if task.status != Task.Status.DONE]
+    today = stats.today
     upcoming = sorted(
         [task for task in open_tasks if task.due_date],
         key=lambda task: task.due_date,
     )[:6]
     ctx = _dashboard_context(
-        request, tasks, projects_qs,
+        request, stats, open_tasks, projects_qs,
         scope_label='My Workspace',
         subtitle='Your personal tasks, progress and upcoming deadlines.',
         can_add=False,
         activity_qs=Activity.objects.filter(actor=user).select_related('task'),
         extra={
-            'standup': engine.generate_standup(user, tasks),
+            'standup': engine.generate_standup(
+                user, open_tasks + stats.recently_completed(1, 'project'),
+            ),
             'my_tasks': open_tasks[:6],
             'upcoming': upcoming,
             'projects': projects,
         },
     )
-    completed = sum(task.status == Task.Status.DONE for task in tasks)
+    completed = stats.done
     ctx['kpis'] = _role_kpis([
         ('My Tasks', len(open_tasks), 'fa-list-check', BLUE, 'assigned to you'),
         ('Completed', completed, 'fa-circle-check', '#22c55e', 'all time'),
@@ -368,7 +300,8 @@ def _member_dashboard(request):
 
 def _manager_dashboard(request):
     user = request.user
-    tasks = list(_visible_tasks(user).select_related('project', 'assignee'))
+    stats = TaskStats(_visible_tasks(user))
+    open_tasks = stats.open_tasks('project', 'assignee')
     projects_qs = _visible_projects(user).distinct()
     projects = list(projects_qs)
     project_ids = [project.pk for project in projects]
@@ -377,17 +310,13 @@ def _manager_dashboard(request):
     ).filter(
         Q(projects__in=projects) | Q(assigned_tasks__project_id__in=project_ids)
     ).distinct().order_by('first_name', 'username'))
+    per_assignee = stats.per_assignee()
     team_perf = []
     for member in members:
-        member_tasks = [task for task in tasks if task.assignee_id == member.pk]
-        done = sum(task.status == Task.Status.DONE for task in member_tasks)
-        open_count = len(member_tasks) - done
-        overdue = sum(
-            1 for task in member_tasks
-            if task.status != Task.Status.DONE and task.due_date
-            and task.due_date < timezone.now().date()
-        )
-        rate = round(done / len(member_tasks) * 100) if member_tasks else 0
+        counts = per_assignee.get(member.pk, {'total': 0, 'done': 0, 'overdue': 0})
+        done, overdue = counts['done'], counts['overdue']
+        open_count = counts['total'] - done
+        rate = round(done / counts['total'] * 100) if counts['total'] else 0
         team_perf.append({
             'user': member, 'done': done, 'open': open_count,
             'overdue': overdue, 'rate': rate,
@@ -415,7 +344,7 @@ def _manager_dashboard(request):
         Q(project_id__in=project_ids) | Q(task__project_id__in=project_ids)
     ).select_related('actor', 'task', 'project')
     ctx = _dashboard_context(
-        request, tasks, projects_qs,
+        request, stats, open_tasks, projects_qs,
         scope_label='Team Dashboard',
         subtitle="Track your team's tasks, throughput and project health.",
         can_add=True,
@@ -423,7 +352,7 @@ def _manager_dashboard(request):
         extra={
             'team_size': len(members), 'project_count': len(projects),
             'team_perf': team_perf, 'top_performer': top_performer,
-            'workload': workload, 'project_health': _project_health(projects, tasks),
+            'workload': workload, 'project_health': _project_health(projects, stats),
         },
     )
     ctx['kpis'] = _role_kpis([
@@ -445,16 +374,15 @@ def _manager_dashboard(request):
 def _admin_dashboard(request):
     organization_id = request.user.organization_id
     organization = request.user.organization
-    tasks = list(Task.objects.filter(
-        project__organization_id=organization_id,
-    ).select_related('project', 'assignee'))
+    stats = TaskStats(Task.objects.filter(project__organization_id=organization_id))
+    open_tasks = stats.open_tasks('project', 'assignee')
     projects_qs = Project.objects.filter(organization_id=organization_id)
     users_qs = User.objects.filter(organization_id=organization_id)
     user_count = users_qs.count()
-    active_tasks = sum(task.status != Task.Status.DONE for task in tasks)
-    completed_tasks = sum(task.status == Task.Status.DONE for task in tasks)
+    active_tasks = stats.total - stats.done
+    completed_tasks = stats.done
     ctx = _dashboard_context(
-        request, tasks, projects_qs,
+        request, stats, open_tasks, projects_qs,
         scope_label='Workspace Control Center',
         subtitle='A workspace-wide overview of users, projects and tasks.',
         can_add=True,
@@ -479,7 +407,7 @@ def _admin_dashboard(request):
                 'managers': users_qs.filter(role=Role.MANAGER).count(),
                 'members': users_qs.filter(role=Role.MEMBER).count(),
             },
-            'project_health': _project_health(list(projects_qs), tasks),
+            'project_health': _project_health(list(projects_qs), stats),
         },
     )
     ctx['kpis'] = _role_kpis([

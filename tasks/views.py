@@ -148,6 +148,8 @@ def task_list(request):
         priority = ''
     if category in dict(Task.CATEGORY_CHOICES):
         tasks = tasks.filter(category=category)
+    else:
+        category = ''
     if mine:
         tasks = tasks.filter(assignee=request.user)
     if query:
@@ -309,11 +311,20 @@ def task_move(request, pk):
     if position < 0:
         return JsonResponse({'ok': False, 'error': 'Invalid position'}, status=400)
 
+    # Check visibility without locking: _visible_tasks() may use DISTINCT,
+    # which PostgreSQL does not allow together with SELECT ... FOR UPDATE.
+    visible = _visible_tasks(request.user).filter(pk=pk).values('project_id').first()
+    if visible is None:
+        raise Http404
+
     with transaction.atomic():
-        task = get_object_or_404(_visible_tasks(request.user).select_for_update(), pk=pk)
+        # Lock the project first, then the task, so concurrent moves on the
+        # same board always acquire locks in the same order.
+        Project.objects.select_for_update().get(pk=visible['project_id'])
+        task = get_object_or_404(Task.objects.select_for_update(), pk=pk,
+                                 project_id=visible['project_id'])
         if not (request.user.is_admin() or request.user.is_manager()) and task.assignee_id != request.user.id:
             return JsonResponse({'ok': False, 'error': 'You can only update tasks assigned to you.'}, status=403)
-        Project.objects.select_for_update().get(pk=task.project_id)
         old_status = task.status
         target = list(task.project.tasks.filter(status=new_status).exclude(pk=task.pk).order_by('order', 'pk'))
         position = min(position, len(target))

@@ -1,4 +1,8 @@
+from functools import lru_cache
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from django.shortcuts import redirect
+from django.utils import timezone
 
 from .forms import LEGAL_POLICY_VERSION
 
@@ -32,6 +36,8 @@ class LegalAcceptanceMiddleware:
         '/refunds/',
         '/privacy/request/',
         '/terms/accept/',
+        '/password/forgot/',
+        '/account/set-password/',
     }
 
     def __init__(self, get_response):
@@ -72,3 +78,35 @@ class PermissionsPolicyMiddleware:
         )
         response['Cross-Origin-Resource-Policy'] = 'same-origin'
         return response
+
+
+class WorkspaceTimezoneMiddleware:
+    """Show dates and compute "today", overdue and due-soon in the workspace's timezone.
+
+    Organization.timezone is chosen at sign-up; without this every date was
+    UTC, so e.g. a task due today in India showed as overdue at 00:00-05:30.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        zone = None
+        if request.user.is_authenticated:
+            zone = workspace_zone(getattr(request.user.organization, 'timezone', ''))
+        if zone:
+            timezone.activate(zone)
+        else:
+            timezone.deactivate()
+        try:
+            return self.get_response(request)
+        finally:
+            timezone.deactivate()
+
+
+@lru_cache(maxsize=64)
+def workspace_zone(name):
+    try:
+        return ZoneInfo(name) if name else None
+    except (ZoneInfoNotFoundError, ValueError):
+        return None
