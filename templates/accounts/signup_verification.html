@@ -47,6 +47,18 @@
         var accessToken = fragment.get('access_token');
         var authType = fragment.get('type');
         var form = document.getElementById('workspace-verification-form');
+        var button = form.querySelector('button[type=submit]');
+        // Submit only once: signing in renews the CSRF token, so a second
+        // submission (a click during the automatic one) fails with a 403.
+        form.addEventListener('submit', function (event) {
+            if (form.dataset.submitted) {
+                event.preventDefault();
+                return;
+            }
+            form.dataset.submitted = 'true';
+            button.disabled = true;
+            button.textContent = 'Creating your workspace…';
+        });
         if (accessToken && authType === 'signup') {
             document.getElementById('verification-access-token').value = accessToken;
             document.getElementById('verification-status').textContent = 'Email confirmed. Creating your workspace…';
