@@ -1,6 +1,6 @@
 from django import forms
 from django.conf import settings
-from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
@@ -21,6 +21,24 @@ def organization_seat_limit_message(organization):
         f'This workspace has reached its {organization.get_plan_display()} limit '
         f'of {limit} accounts. Remove an existing account before adding another.'
     )
+
+
+SUPABASE_EMAIL_HELP = (
+    'This email is linked to your sign-in account and cannot be changed here.'
+)
+
+
+def _validate_unique_email(email, instance):
+    if email and User.objects.filter(email__iexact=email).exclude(pk=instance.pk).exists():
+        raise ValidationError('Another account already uses this email.')
+    return email
+
+
+def _lock_linked_email(form):
+    """Supabase sign-in matches on email, so it must not drift from Supabase."""
+    if form.instance.pk and form.instance.supabase_auth_id:
+        form.fields['email'].disabled = True
+        form.fields['email'].help_text = SUPABASE_EMAIL_HELP
 
 
 class WorkspaceDetailsForm(forms.Form):
@@ -160,8 +178,12 @@ class WorkspaceAdminForm(forms.Form):
         return cleaned_data
 
 
-class UserCreateForm(UserCreationForm):
-    """Create accounts for admins or member accounts for managers."""
+class UserCreateForm(forms.ModelForm):
+    """Create accounts for admins or member accounts for managers.
+
+    No password is set here: the new person receives a Supabase email link and
+    chooses their own password.
+    """
     first_name = forms.CharField(max_length=30, required=True)
     last_name = forms.CharField(max_length=30, required=True)
     email = forms.EmailField(required=True)
@@ -170,8 +192,7 @@ class UserCreateForm(UserCreationForm):
 
     class Meta:
         model = User
-        fields = ('username', 'first_name', 'last_name', 'email', 'role',
-                  'job_title', 'password1', 'password2')
+        fields = ('username', 'first_name', 'last_name', 'email', 'role', 'job_title')
 
     def __init__(self, *args, manager_mode=False, organization=None, **kwargs):
         self.manager_mode = manager_mode
@@ -188,6 +209,12 @@ class UserCreateForm(UserCreationForm):
         if self.organization is not None and not self.organization.can_add_user:
             self.add_error(None, organization_seat_limit_message(self.organization))
         return cleaned_data
+
+    def clean_username(self):
+        username = self.cleaned_data['username'].strip()
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError('An account with this username already exists.')
+        return username
 
     def clean_email(self):
         email = self.cleaned_data['email']
@@ -206,6 +233,7 @@ class UserCreateForm(UserCreationForm):
         user.job_title = self.cleaned_data.get('job_title', '')
         user.is_staff = False
         user.is_superuser = False
+        user.set_unusable_password()
         if commit:
             user.save()
         return user
@@ -227,6 +255,10 @@ class AdminUserEditForm(forms.ModelForm):
             'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _lock_linked_email(self)
+
     def save(self, commit=True):
         user = super().save(commit=False)
         user.is_staff = False
@@ -236,11 +268,7 @@ class AdminUserEditForm(forms.ModelForm):
         return user
 
     def clean_email(self):
-        email = self.cleaned_data['email']
-        qs = User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk)
-        if email and qs.exists():
-            raise forms.ValidationError('Another account already uses this email.')
-        return email
+        return _validate_unique_email(self.cleaned_data['email'], self.instance)
 
 
 class LoginForm(AuthenticationForm):
@@ -286,6 +314,13 @@ class ProfileForm(forms.ModelForm):
             'bio': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'color': forms.TextInput(attrs={'type': 'color', 'class': 'form-control form-control-color'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _lock_linked_email(self)
+
+    def clean_email(self):
+        return _validate_unique_email(self.cleaned_data['email'], self.instance)
 
     def clean_color(self):
         color = self.cleaned_data.get('color', '')
@@ -335,3 +370,41 @@ class ContactForm(forms.Form):
 
     def clean_website(self):
         return self.cleaned_data.get('website', '').strip()
+
+
+class ForgotPasswordForm(forms.Form):
+    email = forms.EmailField(
+        max_length=254,
+        widget=forms.EmailInput(attrs={
+            'class': BASE_INPUT, 'autocomplete': 'email', 'placeholder': 'you@company.com',
+        }),
+    )
+
+
+class SupabaseSetPasswordForm(forms.Form):
+    access_token = forms.CharField(widget=forms.HiddenInput(), max_length=8192)
+    password1 = forms.CharField(
+        label='New password', strip=False, max_length=128,
+        widget=forms.PasswordInput(attrs={'class': BASE_INPUT, 'autocomplete': 'new-password'}),
+    )
+    password2 = forms.CharField(
+        label='Confirm new password', strip=False, max_length=128,
+        widget=forms.PasswordInput(attrs={'class': BASE_INPUT, 'autocomplete': 'new-password'}),
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        password1 = cleaned_data.get('password1')
+        password2 = cleaned_data.get('password2')
+        if password1 and password2 and password1 != password2:
+            self.add_error('password2', 'The passwords do not match.')
+        if password1:
+            try:
+                validate_password(password1, user=self.user)
+            except ValidationError as error:
+                self.add_error('password1', error)
+        return cleaned_data

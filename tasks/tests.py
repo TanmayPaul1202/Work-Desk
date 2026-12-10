@@ -145,6 +145,17 @@ class TaskAuthorizationTests(TestCase):
         self.task.refresh_from_db()
         self.assertEqual(self.task.status, Task.Status.IN_PROGRESS)
 
+    def test_manager_can_move_task_in_their_project(self):
+        # Managers' visible-task query uses DISTINCT; the move must not combine
+        # it with SELECT ... FOR UPDATE (PostgreSQL rejects that).
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse('tasks:task_move', args=[self.task.pk]), {
+            'status': Task.Status.REVIEW, 'position': 0,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, Task.Status.REVIEW)
+
     def test_member_cannot_move_another_members_task_in_shared_project(self):
         other_task = Task.objects.create(title='Other assignment', project=self.project,
                                          assignee=self.outsider, reporter=self.manager)
@@ -315,7 +326,10 @@ class AttachmentSecurityTests(TestCase):
         download_response = self.client.get(download_url)
         self.assertEqual(download_response.status_code, 200)
         self.assertIn('attachment;', download_response['Content-Disposition'])
-        download_response.close()
+        # Consume via the test client's wrapper; calling close() directly fires
+        # request_finished inside the test transaction and drops the PostgreSQL
+        # connection.
+        self.assertEqual(b''.join(download_response.streaming_content), b'%PDF-1.4\ncontent')
 
         self.client.force_login(self.outsider)
         self.assertEqual(self.client.get(download_url).status_code, 404)

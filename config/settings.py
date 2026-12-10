@@ -5,6 +5,7 @@ Django settings for the WorkDesk project.
 import os
 import re
 import secrets
+import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -117,12 +118,25 @@ DATABASES = {
 DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
 if not DEBUG and os.environ.get('VERCEL') and not DATABASE_URL:
     raise ImproperlyConfigured('DATABASE_URL must be set on Vercel; SQLite storage is not persistent there.')
+# Serverless functions (Vercel) can't reuse a connection between requests, and
+# idle persistent connections exhaust Supabase's pooler; default to closing
+# them there. Long-running servers (Docker/gunicorn) keep connections open.
+_default_conn_max_age = '0' if os.environ.get('VERCEL') else '600'
+DB_CONN_MAX_AGE = int(os.environ.get('DJANGO_DB_CONN_MAX_AGE', _default_conn_max_age))
 if DATABASE_URL:
     DATABASES['default'] = dj_database_url.parse(
         DATABASE_URL,
-        conn_max_age=600,
-        conn_health_checks=True,
+        conn_max_age=DB_CONN_MAX_AGE,
+        conn_health_checks=DB_CONN_MAX_AGE > 0,
     )
+    # A transaction-mode pooler (Supabase port 6543, PgBouncer) can hand each
+    # transaction a different server connection, which breaks server-side
+    # cursors. Detect Supabase's transaction port or allow an explicit opt-in.
+    if DATABASES['default']['ENGINE'] == 'django.db.backends.postgresql' and (
+        str(DATABASES['default'].get('PORT')) == '6543'
+        or _env_bool('DJANGO_DB_TRANSACTION_POOLER')
+    ):
+        DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
     if DATABASES['default']['ENGINE'] == 'django.db.backends.postgresql':
         # Require encrypted connections; reject an explicit downgrade in prod.
         db_sslmode = DATABASES['default'].get('OPTIONS', {}).get('sslmode', '')
@@ -149,6 +163,14 @@ else:
             raise ImproperlyConfigured('Production PostgreSQL settings must use a verifying SSL mode.')
         if not DEBUG and not db_sslmode:
             DATABASES['default'].setdefault('OPTIONS', {})['sslmode'] = 'require'
+
+# Request header holding the real client IP when behind a proxy that sets it
+# (Vercel overwrites X-Real-IP with the visitor's address). Never point this
+# at a header clients can set themselves when there is no such proxy.
+CLIENT_IP_HEADER = os.environ.get(
+    'DJANGO_CLIENT_IP_HEADER',
+    'HTTP_X_REAL_IP' if os.environ.get('VERCEL') else '',
+).strip()
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
@@ -278,3 +300,8 @@ MESSAGE_TAGS = {
     messages.WARNING: 'warning',
     messages.ERROR: 'danger',
 }
+
+# The test suite creates hundreds of users; real password hashing (deliberately
+# slow) dominated its run time. Only applies to `manage.py test`.
+if len(sys.argv) > 1 and sys.argv[1] == 'test':
+    PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']

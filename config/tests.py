@@ -145,8 +145,8 @@ class PublicSiteTests(TestCase):
 
         self.client.cookies.clear()
         client = self.client
-        from accounts.models import ContactRateLimit
-        ContactRateLimit.objects.all().delete()
+        from accounts.models import RateLimitAttempt
+        RateLimitAttempt.objects.filter(scope='contact').delete()
         response = client.post(reverse('accounts:contact'), {**data, 'website': 'https://spam.example'})
         self.assertRedirects(response, reverse('accounts:contact'))
         self.assertEqual(len(mail.outbox), 3)

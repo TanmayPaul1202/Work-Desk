@@ -85,6 +85,7 @@
                         </button>
                     </div>
                 </div>
+                <p class="text-end small mb-3"><a href="{% url 'accounts:forgot_password' %}">Forgot your password?</a></p>
                 <button class="btn btn-brand btn-lg w-100 signup-submit" type="submit"><i class="fa-solid fa-arrow-right-to-bracket me-2"></i>Log in to WorkDesk</button>
             </form>
 
@@ -100,7 +101,7 @@
             {% endif %}
 
             <p class="signup-login-prompt login-signup-prompt">New to WorkDesk? <a href="{% url 'accounts:signup' %}">Create a workspace <i class="fa-solid fa-arrow-right ms-1"></i></a></p>
-            <p class="signup-security-note"><i class="fa-solid fa-lock me-1"></i>New accounts authenticate through Supabase Auth. Legacy passwords remain protected by Django’s password hashing.</p>
+            <p class="signup-security-note"><i class="fa-solid fa-lock me-1"></i>Sign-in is handled by Supabase Auth. Added by your team? Use the link in your invitation email to set your password.</p>
         </div>
     </section>
 </main>

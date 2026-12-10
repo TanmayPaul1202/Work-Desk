@@ -32,6 +32,8 @@ class LegalAcceptanceMiddleware:
         '/refunds/',
         '/privacy/request/',
         '/terms/accept/',
+        '/password/forgot/',
+        '/account/set-password/',
     }
 
     def __init__(self, get_response):

@@ -22,7 +22,10 @@ urlpatterns = [
     path('signup/slug-availability/', views.signup_slug_availability, name='signup_slug_availability'),
     path('signup/verify/', views.verify_workspace_signup, name='verify_signup'),
     path('w/<slug:slug>/', views.workspace_entry, name='workspace_entry'),
+    path('password/forgot/', views.forgot_password, name='forgot_password'),
+    path('account/set-password/', views.set_password, name='set_password'),
     path('profile/', views.profile, name='profile'),
+    path('profile/password-email/', views.profile_password_email, name='profile_password_email'),
 
     # Admin-only user management (custom UI)
     path('users/', views.user_list, name='user_list'),
@@ -30,4 +33,5 @@ urlpatterns = [
     path('users/<int:pk>/edit/', views.user_edit, name='user_edit'),
     path('users/<int:pk>/toggle/', views.user_toggle_active, name='user_toggle_active'),
     path('users/<int:pk>/delete/', views.user_delete, name='user_delete'),
+    path('users/<int:pk>/password-email/', views.user_send_password_email, name='user_send_password_email'),
 ]

@@ -1,5 +1,6 @@
 ﻿from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models.functions import Lower
 from django.utils import timezone as django_timezone
 from django.utils.text import slugify
 from html import escape
@@ -168,6 +169,16 @@ class User(AbstractUser):
     legal_acceptance_at = models.DateTimeField(null=True, blank=True)
     legal_acceptance_version = models.CharField(max_length=20, blank=True)
 
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                Lower('email'),
+                condition=~models.Q(email=''),
+                name='unique_user_email_ci',
+                violation_error_message='Another account already uses this email.',
+            ),
+        ]
+
     @property
     def theme(self):
         return ROLE_THEMES.get(self.role, DEFAULT_THEME)
@@ -241,15 +252,6 @@ class PendingWorkspaceSignup(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=['expires_at', 'consumed_at'])]
-
-
-class ContactRateLimit(models.Model):
-    """Short lived, privacy-minimized contact form abuse counter."""
-    ip_digest = models.CharField(max_length=64, db_index=True)
-    created_at = models.DateTimeField(default=django_timezone.now, db_index=True)
-
-    class Meta:
-        indexes = [models.Index(fields=['ip_digest', 'created_at'])]
 
 
 class RateLimitAttempt(models.Model):

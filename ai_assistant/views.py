@@ -6,24 +6,30 @@ from django.views.decorators.http import require_POST
 from accounts.models import User
 from tasks.models import Task
 from tasks.views import _visible_tasks
+from dashboard.stats import TaskStats
 
 from . import engine
 
 
 @login_required
 def assistant(request):
-    tasks = list(_visible_tasks(request.user).select_related('assignee', 'project'))
+    # Every helper below only looks at open work, plus the standup's
+    # "recently completed" list, so don't load the whole task history.
+    stats = TaskStats(_visible_tasks(request.user))
+    open_tasks = stats.open_tasks('assignee', 'project')
     members = User.objects.filter(organization_id=request.user.organization_id)
     if request.user.is_member():
         members = members.filter(pk=request.user.pk)
 
+    my_recent_done = [task for task in stats.recently_completed(1, 'assignee', 'project')
+                      if task.assignee_id == request.user.id]
     standup = engine.generate_standup(
         request.user,
-        [t for t in tasks if t.assignee_id == request.user.id],
+        [t for t in open_tasks if t.assignee_id == request.user.id] + my_recent_done,
     )
-    workload = engine.workload_analysis(members, tasks)
-    focus_tasks = ([task for task in tasks if task.assignee_id == request.user.id]
-                   if request.user.is_member() else tasks)
+    workload = engine.workload_analysis(members, open_tasks)
+    focus_tasks = ([task for task in open_tasks if task.assignee_id == request.user.id]
+                   if request.user.is_member() else open_tasks)
 
     ctx = {
         'standup': standup,

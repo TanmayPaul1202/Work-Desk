@@ -41,6 +41,22 @@ Open <http://127.0.0.1:8000/>. Optional sample data can be created with `python 
 
 Anyone can create a private workspace. The person who signs up becomes its first administrator. The Free plan allows 20 total accounts, including administrators, managers, and members. Administrators can create accounts and assign roles; managers can create member accounts only. Paid seat tiers are not available until billing is implemented. Workspace users, projects, tasks, and activity are scoped to that workspace. Users sign in with their username or email and password.
 
+### Sign-in uses Supabase Auth
+
+Every account signs in through Supabase Auth; Django never stores new passwords.
+
+- **New accounts** created by an administrator or manager have no password. Supabase emails the person a one-time link to `/account/set-password/`, where they choose one.
+- **Forgot password:** the sign-in page links to `/password/forgot/`, which sends Supabase's recovery email to the same page. Signed-in users can use **Change password** on their profile. Administrators can resend an invitation or reset email from the Users page (the envelope icon).
+- **Older accounts** that still have a Django password keep working until their owner sets a Supabase password, which retires the Django one. To move everyone over, run `python manage.py invite_unlinked_users --dry-run`, check the list, then run it without `--dry-run`.
+
+Required Supabase project settings (Dashboard > Authentication):
+
+1. **Sign In / Providers > Email:** keep **Confirm email** turned on and **Allow new users to sign up** enabled (invitations create the Supabase user).
+2. **URL Configuration > Redirect URLs:** add `https://<your-domain>/account/set-password/` and `https://<your-domain>/signup/verify/` (and the `http://localhost:8000/...` versions for local work).
+3. **Emails > SMTP Settings:** configure your own SMTP server. Supabase's built-in mailer only sends a few emails per hour and is meant for testing.
+
+`DJANGO_PUBLIC_BASE_URL` must be set in production; links in these emails point to it.
+
 ## Deployment
 
 The repository includes a Dockerfile and supports Django deployment on Vercel. Vercel detects the Django project from `manage.py`; `.python-version` pins Python 3.12. `vercel.json` runs `collectstatic` during the build so WhiteNoise's hashed static-file manifest is available when pages render.
@@ -54,7 +70,12 @@ DJANGO_ALLOWED_HOSTS=<your-domain>,<your-project>.vercel.app
 DATABASE_URL=<PostgreSQL connection URL with sslmode=require>
 DJANGO_CSRF_TRUSTED_ORIGINS=https://<your-domain>,https://<your-project>.vercel.app
 DJANGO_BEHIND_TLS_PROXY=true
+DJANGO_PUBLIC_BASE_URL=https://<your-domain>
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_ANON_KEY=<publishable/anon key>
 ```
+
+On Vercel, use Supabase's **transaction pooler** connection string (port 6543). WorkDesk detects that port and turns off server-side cursors, and it closes database connections after each request on Vercel (`DJANGO_DB_CONN_MAX_AGE` overrides this). Rate limits read the visitor's address from Vercel's `X-Real-IP` header; on other hosts behind a proxy, set `DJANGO_CLIENT_IP_HEADER` to the header that proxy sets.
 
 Vercel's deployment hostname is also added to `ALLOWED_HOSTS` automatically. Never commit `.env` or production secrets. Run database migrations against the intended database before release:
 
@@ -72,6 +93,8 @@ Uploaded files currently use local filesystem storage. Configure durable externa
 python manage.py check
 python manage.py test
 python manage.py collectstatic --noinput
+python manage.py invite_unlinked_users --dry-run   # list accounts not yet on Supabase Auth
+python manage.py cleanup_rate_limits               # prune expired rate-limit rows (optional, e.g. daily)
 ```
 
 ## Project layout
