@@ -193,17 +193,55 @@ STATIC_ROOT = Path(os.environ.get('DJANGO_STATIC_ROOT', BASE_DIR / 'staticfiles'
 # Media files (user uploads)
 MEDIA_URL = '/media/'
 MEDIA_ROOT = Path(os.environ.get('DJANGO_MEDIA_ROOT', BASE_DIR / 'media'))
-MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024
+
+# Upload storage. Supabase Storage (S3-compatible API) keeps files durable on
+# serverless hosts; without it files go to MEDIA_ROOT, which only works on a
+# server with a persistent disk. The S3 keys bypass Supabase's row-level
+# security, so they belong in server-side environment variables only.
+SUPABASE_STORAGE = {
+    'bucket_name': os.environ.get('SUPABASE_STORAGE_BUCKET', '').strip(),
+    'endpoint_url': os.environ.get('SUPABASE_STORAGE_S3_ENDPOINT', '').strip().rstrip('/'),
+    'region_name': os.environ.get('SUPABASE_STORAGE_S3_REGION', '').strip(),
+    'access_key': os.environ.get('SUPABASE_STORAGE_S3_ACCESS_KEY_ID', '').strip(),
+    'secret_key': os.environ.get('SUPABASE_STORAGE_S3_SECRET_ACCESS_KEY', '').strip(),
+}
+USE_SUPABASE_STORAGE = any(SUPABASE_STORAGE.values())
+if USE_SUPABASE_STORAGE:
+    _missing = [name for name, value in SUPABASE_STORAGE.items() if not value]
+    if _missing:
+        raise ImproperlyConfigured(
+            'Supabase Storage is partly configured; missing: ' + ', '.join(_missing) + '.')
+    _endpoint = urlparse(SUPABASE_STORAGE['endpoint_url'])
+    if (_endpoint.scheme not in {'https', 'http'} or not _endpoint.netloc
+            or (not DEBUG and _endpoint.scheme != 'https')):
+        raise ImproperlyConfigured('SUPABASE_STORAGE_S3_ENDPOINT must be an HTTPS URL.')
+    _default_storage = {
+        'BACKEND': 'config.storage.SupabaseMediaStorage',
+        'OPTIONS': dict(SUPABASE_STORAGE),
+    }
+else:
+    _default_storage = {'BACKEND': 'django.core.files.storage.FileSystemStorage'}
+
+# Serverless filesystems are read-only and wiped between requests, so local
+# storage cannot accept uploads there; forms say so instead of crashing.
+UPLOADS_ENABLED = USE_SUPABASE_STORAGE or not os.environ.get('VERCEL')
+
+# Vercel rejects request bodies over 4.5 MB, so cap files at 4 MB there
+# (leaving room for the rest of the form). Elsewhere the default is 10 MB.
+MAX_UPLOAD_MB = int(os.environ.get('DJANGO_MAX_UPLOAD_MB', '4' if os.environ.get('VERCEL') else '10'))
+MAX_ATTACHMENT_SIZE = MAX_UPLOAD_MB * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = MAX_ATTACHMENT_SIZE
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_ATTACHMENT_SIZE + 1024 * 1024
 
+STORAGES = {
+    'default': _default_storage,
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
+
 if not DEBUG:
     MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
-    STORAGES = {
-        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
-        'staticfiles': {
-            'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
-        },
+    STORAGES['staticfiles'] = {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
     }
     SECURE_SSL_REDIRECT = _env_bool('DJANGO_SECURE_SSL_REDIRECT', default=True)
     SESSION_COOKIE_SECURE = True
@@ -306,3 +344,10 @@ MESSAGE_TAGS = {
 # slow) dominated its run time. Only applies to `manage.py test`.
 if len(sys.argv) > 1 and sys.argv[1] == 'test':
     PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
+    # .env is loaded for tests too; never let the suite write into a real
+    # bucket by accident. Opt in with DJANGO_TEST_REMOTE_STORAGE=true (CI does,
+    # against a throwaway S3 server).
+    if USE_SUPABASE_STORAGE and not _env_bool('DJANGO_TEST_REMOTE_STORAGE'):
+        USE_SUPABASE_STORAGE = False
+        STORAGES['default'] = {'BACKEND': 'django.core.files.storage.FileSystemStorage'}
+        UPLOADS_ENABLED = True

@@ -85,7 +85,20 @@ python manage.py migrate --noinput
 
 Configure the listed environment variables for every Vercel environment where a deployment is built. The build runs Django's production settings to collect static files, so it requires a valid `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and `DATABASE_URL` even though it does not connect to the database. After deploying, check `/healthz/`; it should return `{"status": "ok"}`.
 
-Uploaded files currently use local filesystem storage. Configure durable external storage before relying on avatars or attachments in a serverless deployment.
+### File uploads (Supabase Storage)
+
+Avatars and task attachments are stored in a private Supabase Storage bucket through its S3-compatible API. Without it, files are saved to `DJANGO_MEDIA_ROOT`, which only works on a server with a persistent disk; on Vercel, uploads are switched off with a message (notes still work).
+
+1. In Supabase, open **Storage**, create a bucket (for example `workdesk-media`), and leave **Public bucket** off.
+2. Open **Storage > Settings > S3 connection**, enable it, and note the **endpoint** (`https://<project-ref>.storage.supabase.co/storage/v1/s3`) and **region**.
+3. Under **S3 access keys**, create a key pair.
+4. Set in Vercel: `SUPABASE_STORAGE_BUCKET`, `SUPABASE_STORAGE_S3_ENDPOINT`, `SUPABASE_STORAGE_S3_REGION`, `SUPABASE_STORAGE_S3_ACCESS_KEY_ID`, `SUPABASE_STORAGE_S3_SECRET_ACCESS_KEY`.
+
+The S3 access keys can read and write every bucket and bypass row-level security, so keep them in server-side environment variables only. Browsers never receive bucket URLs: files are served by WorkDesk's `/media/` view after it checks that the signed-in user may see them.
+
+Vercel limits request bodies to 4.5 MB, so uploads are capped at 4 MB there (`DJANGO_MAX_UPLOAD_MB` changes the cap). Downloads are streamed, so they are not affected by Vercel's response size limit.
+
+Tests always use local storage unless `DJANGO_TEST_REMOTE_STORAGE=true`, so a bucket configured in `.env` is never written to by the test suite.
 
 ## Useful commands
 
@@ -103,6 +116,7 @@ GitHub Actions ([.github/workflows/tests.yml](.github/workflows/tests.yml)) runs
 
 - the test suite on **SQLite** and on **PostgreSQL 16**, plus checks that models and migrations are in sync;
 - a **production-settings** job that collects hashed static files, runs `check --deploy`, and runs the tests with `DEBUG` off.
+- an **upload storage** job that runs the tests against an S3-compatible server (SeaweedFS), the same protocol Supabase Storage uses.
 
 Run the PostgreSQL variant locally with Docker:
 

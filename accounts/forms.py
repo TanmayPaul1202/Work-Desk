@@ -318,9 +318,22 @@ class ProfileForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         _lock_linked_email(self)
+        from tasks.forms import upload_help
+        upload_help(self.fields['avatar'])
 
     def clean_email(self):
         return _validate_unique_email(self.cleaned_data['email'], self.instance)
+
+    def clean_avatar(self):
+        avatar = self.cleaned_data.get('avatar')
+        # Only newly uploaded files have content_type; an unchanged avatar is
+        # the stored file and needs no checks.
+        if avatar and hasattr(avatar, 'content_type'):
+            if not settings.UPLOADS_ENABLED:
+                raise ValidationError('Avatar uploads are not available because file storage is not configured.')
+            if avatar.size > settings.MAX_ATTACHMENT_SIZE:
+                raise ValidationError(f'The maximum avatar size is {settings.MAX_UPLOAD_MB} MB.')
+        return avatar
 
     def clean_color(self):
         color = self.cleaned_data.get('color', '')
