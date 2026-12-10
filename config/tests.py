@@ -80,6 +80,7 @@ class PublicSiteTests(TestCase):
                 response = self.client.get(path)
                 self.assertIn(response.status_code, (200, 301, 302), f'Broken internal link: {path}')
 
+    @override_settings(PUBLIC_BASE_URL='')
     def test_sitemap_and_robots_exclude_private_workspace(self):
         sitemap = self.client.get('/sitemap.xml')
         self.assertEqual(sitemap.status_code, 200)

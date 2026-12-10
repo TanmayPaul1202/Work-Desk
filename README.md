@@ -97,6 +97,20 @@ python manage.py invite_unlinked_users --dry-run   # list accounts not yet on Su
 python manage.py cleanup_rate_limits               # prune expired rate-limit rows (optional, e.g. daily)
 ```
 
+## Continuous integration
+
+GitHub Actions ([.github/workflows/tests.yml](.github/workflows/tests.yml)) runs on every pull request and push to `main`:
+
+- the test suite on **SQLite** and on **PostgreSQL 16**, plus checks that models and migrations are in sync;
+- a **production-settings** job that collects hashed static files, runs `check --deploy`, and runs the tests with `DEBUG` off.
+
+Run the PostgreSQL variant locally with Docker:
+
+```bash
+docker run -d --rm --name workdesk-pg -e POSTGRES_PASSWORD=test -p 55432:5432 postgres:16-alpine
+DATABASE_URL="postgres://postgres:test@127.0.0.1:55432/postgres?sslmode=disable" python manage.py test
+```
+
 ## Project layout
 
 ```text

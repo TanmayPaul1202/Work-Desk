@@ -148,6 +148,8 @@ def task_list(request):
         priority = ''
     if category in dict(Task.CATEGORY_CHOICES):
         tasks = tasks.filter(category=category)
+    else:
+        category = ''
     if mine:
         tasks = tasks.filter(assignee=request.user)
     if query:

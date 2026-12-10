@@ -56,7 +56,7 @@ def suggest_priority(text, due_date=None):
                 return level
     # Fall back to urgency based on due date proximity.
     if due_date:
-        days = (due_date - timezone.now().date()).days
+        days = (due_date - timezone.localdate()).days
         if days <= 1:
             return 'URGENT'
         if days <= 3:
@@ -97,7 +97,7 @@ def analyze_task(task):
         risk = 'high'
         tips.append('This task is overdue — consider reassigning or bumping its priority.')
     elif task.due_date:
-        days = (task.due_date - timezone.now().date()).days
+        days = (task.due_date - timezone.localdate()).days
         if 0 <= days <= 2 and task.status != task.Status.DONE:
             risk = 'medium'
             tips.append(f'Due in {days} day(s). Keep momentum to hit the deadline.')
@@ -135,7 +135,7 @@ def dict_priority(value):
 def parse_natural_date(text):
     """Turn phrases like 'tomorrow', 'next friday', 'in 3 days' into a date."""
     text = text.lower().strip()
-    today = timezone.now().date()
+    today = timezone.localdate()
     weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
 
     if 'today' in text:
@@ -234,7 +234,7 @@ def generate_standup(user, tasks):
 
     today = timezone.localdate()
     done_recent = [t for t in tasks if t.status == Task.Status.DONE and t.completed_at
-                   and t.completed_at.date() >= today - timedelta(days=1)]
+                   and timezone.localtime(t.completed_at).date() >= today - timedelta(days=1)]
     in_progress = [t for t in tasks if t.status == Task.Status.IN_PROGRESS]
     todo = [t for t in tasks if t.status == Task.Status.TODO]
     blockers = [t for t in tasks if t.is_overdue]

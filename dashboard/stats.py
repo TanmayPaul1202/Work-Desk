@@ -33,7 +33,9 @@ class TaskStats:
     def __init__(self, task_qs, *, trend_months=6, chart_days=14, week_days=7):
         self.qs = flatten(task_qs)
         self.now = timezone.now()
-        self.today = self.now.date()
+        # Both follow the active (workspace) timezone, as do TruncDate/TruncMonth
+        # and __date lookups below, so day boundaries line up everywhere.
+        self.today = timezone.localdate(self.now)
         w1, w2 = self.now - timedelta(days=7), self.now - timedelta(days=14)
 
         totals = self.qs.aggregate(
@@ -56,8 +58,10 @@ class TaskStats:
         # Completed per month, for the last N calendar months.
         self.month_keys = self._month_keys(trend_months)
         first_year, first_month = self.month_keys[0]
-        month_start = self.now.replace(year=first_year, month=first_month, day=1,
-                                       hour=0, minute=0, second=0, microsecond=0)
+        month_start = timezone.localtime(self.now).replace(
+            year=first_year, month=first_month, day=1,
+            hour=0, minute=0, second=0, microsecond=0,
+        )
         self.completed_by_month = {
             (row['m'].year, row['m'].month): row['n']
             for row in self.qs.filter(completed_at__gte=month_start).order_by()
