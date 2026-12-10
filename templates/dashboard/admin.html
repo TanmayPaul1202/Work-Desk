@@ -5,125 +5,146 @@
 {% block page_title %}Workspace Control Center{% endblock %}
 
 {% block app_content %}
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-    <div>
-        <h2 class="fw-head mb-1">Workspace overview</h2>
-        <p class="text-muted mb-0">Your team’s users, projects, and tasks.</p>
-    </div>
-    <div class="d-flex gap-2">
-        <a href="{% url 'accounts:user_list' %}" class="btn btn-ghost"><i class="fa-solid fa-users-gear me-1"></i> Manage Users</a>
-        <a href="{% url 'tasks:project_create' %}" class="btn btn-brand"><i class="fa-solid fa-folder-plus me-1"></i> New Project</a>
-    </div>
-</div>
-
-<div class="section-card p-3 mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
-    <div><strong>{{ plan }}</strong><div class="text-muted small">Accounts using seats: {{ seats_used }}{% if seat_limit %} / {{ seat_limit }}{% else %} / unlimited{% endif %}</div></div>
-    {% if seats_remaining == 0 %}<span class="text-warning-emphasis small">Free plan limit reached. Paid plans are not available yet.</span>{% endif %}
-</div>
-
-{% include 'dashboard/_kpis.html' %}
-
-<div class="row g-4">
-    <!-- User breakdown -->
-    <div class="col-lg-4">
-        <div class="section-card h-100">
-            <div class="card-head"><h5><i class="fa-solid fa-users-gear icon-tile" style="background:#e11d48"></i> Users by Role</h5></div>
-            <div class="p-4 d-grid gap-3">
-                <div class="d-flex align-items-center gap-3 p-3 rounded-3" style="background:#fff1f2;">
-                    <span class="icon-tile" style="background:linear-gradient(135deg,#e11d48,#f59e0b)"><i class="fa-solid fa-user-shield"></i></span>
-                    <div class="flex-grow-1"><div class="fw-semibold">Administrators</div><small class="text-muted">Full access</small></div>
-                    <span class="fw-head fs-4">{{ role_counts.admins }}</span>
-                </div>
-                <div class="d-flex align-items-center gap-3 p-3 rounded-3" style="background:#f5f3ff;">
-                    <span class="icon-tile" style="background:linear-gradient(135deg,#6d28d9,#2563eb)"><i class="fa-solid fa-user-tie"></i></span>
-                    <div class="flex-grow-1"><div class="fw-semibold">Project Managers</div><small class="text-muted">Manage teams</small></div>
-                    <span class="fw-head fs-4">{{ role_counts.managers }}</span>
-                </div>
-                <div class="d-flex align-items-center gap-3 p-3 rounded-3" style="background:#f0fdfa;">
-                    <span class="icon-tile" style="background:linear-gradient(135deg,#0d9488,#22c55e)"><i class="fa-solid fa-user-astronaut"></i></span>
-                    <div class="flex-grow-1"><div class="fw-semibold">Team Members</div><small class="text-muted">Employees</small></div>
-                    <span class="fw-head fs-4">{{ role_counts.members }}</span>
-                </div>
+<div class="cc">
+    <!-- Hero -->
+    <section class="cc-hero" aria-labelledby="cc-hero-title">
+        <div class="cc-hero-main">
+            <span class="cc-hero-eyebrow"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>{{ request.user.organization.name }}</span>
+            <h2 id="cc-hero-title">Good to see you, {{ greeting_name }}.</h2>
+            <p>Your team’s users, projects and tasks at a glance · {{ today|date:"l, M j" }}</p>
+            <div class="cc-hero-actions">
+                <a href="{% url 'tasks:project_create' %}" class="btn cc-btn-light"><i class="fa-solid fa-folder-plus me-2" aria-hidden="true"></i>New project</a>
+                <a href="{% url 'accounts:user_list' %}" class="btn cc-btn-glass"><i class="fa-solid fa-users-gear me-2" aria-hidden="true"></i>Manage users</a>
             </div>
         </div>
-    </div>
-
-    <!-- Trend -->
-    <div class="col-lg-8">
-        <div class="section-card h-100">
-            <div class="card-head"><h5><i class="fa-solid fa-chart-line icon-tile" style="background:#8b5cf6"></i> Workspace Completion Trend</h5><span class="soft-chip px-3 py-1 rounded-pill small fw-semibold">Last 14 days</span></div>
-            <div class="p-3" style="height: 280px;"><canvas id="trendChart"></canvas></div>
+        <div class="cc-hero-side">
+            <div class="cc-ring" style="--value: {{ completion_rate }};" role="img" aria-label="{{ completion_rate }}% of tasks completed">
+                <div><strong>{{ completion_rate }}<small>%</small></strong><span>completed</span></div>
+            </div>
+            <div class="cc-plan">
+                <div class="cc-plan-head"><span>Plan</span><strong>{{ plan }}</strong></div>
+                <div class="cc-meter" aria-hidden="true"><span style="width: {% if seat_limit %}{% widthratio seats_used seat_limit 100 %}{% else %}12{% endif %}%"></span></div>
+                <small>Seats used: {{ seats_used }}{% if seat_limit %} / {{ seat_limit }}{% else %} / unlimited{% endif %}</small>
+                {% if seats_remaining == 0 %}<small class="cc-plan-warn"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Free plan limit reached. Paid plans are not available yet.</small>{% endif %}
+            </div>
         </div>
+    </section>
+
+    <!-- KPIs -->
+    <div class="cc-kpis">
+        {% for kpi in kpis %}
+        <div class="cc-kpi" style="--accent: {{ kpi.color }};">
+            <span class="cc-kpi-icon"><i class="fa-solid {{ kpi.icon }}" aria-hidden="true"></i></span>
+            <div>
+                <div class="cc-kpi-label">{{ kpi.label }}</div>
+                <div class="cc-kpi-value">{{ kpi.value|intcomma }}</div>
+                <div class="cc-kpi-sub">{{ kpi.sub }}</div>
+            </div>
+        </div>
+        {% endfor %}
     </div>
 
-    <!-- Recent users -->
-    <div class="col-lg-7">
-        <div class="section-card h-100">
-            <div class="card-head"><h5><i class="fa-solid fa-user-plus icon-tile bg-gradient-primary"></i> Recent Workspace Users</h5></div>
+    <div class="cc-grid">
+        <!-- Trend -->
+        <section class="cc-card cc-span-8">
+            <header class="cc-card-head">
+                <div><h3>Completion trend</h3><p>Tasks completed per day</p></div>
+                <span class="cc-pill">Last 14 days</span>
+            </header>
+            <div class="cc-chart cc-chart-lg"><canvas id="trendChart" aria-label="Tasks completed per day over the last 14 days" role="img"></canvas></div>
+        </section>
+
+        <!-- Team composition -->
+        <section class="cc-card cc-span-4">
+            <header class="cc-card-head">
+                <div><h3>Team</h3><p>{{ user_count }} member{{ user_count|pluralize }} across roles</p></div>
+                <a href="{% url 'accounts:user_list' %}" class="cc-link">Manage</a>
+            </header>
+            <div class="cc-stack" aria-hidden="true">
+                <span class="cc-role-admin" style="width: {% widthratio role_counts.admins user_count 100 %}%"></span>
+                <span class="cc-role-manager" style="width: {% widthratio role_counts.managers user_count 100 %}%"></span>
+                <span class="cc-role-member" style="width: {% widthratio role_counts.members user_count 100 %}%"></span>
+            </div>
+            <ul class="cc-roles">
+                <li><span class="cc-dot cc-role-admin"></span><div><strong>Administrators</strong><small>Full access</small></div><b>{{ role_counts.admins }}</b></li>
+                <li><span class="cc-dot cc-role-manager"></span><div><strong>Project managers</strong><small>Manage teams</small></div><b>{{ role_counts.managers }}</b></li>
+                <li><span class="cc-dot cc-role-member"></span><div><strong>Team members</strong><small>Employees</small></div><b>{{ role_counts.members }}</b></li>
+            </ul>
+        </section>
+
+        <!-- Project health -->
+        <section class="cc-card cc-span-8">
+            <header class="cc-card-head">
+                <div><h3>Project health</h3><p>Completion, adjusted for overdue work</p></div>
+                <a href="{% url 'tasks:project_create' %}" class="cc-link"><i class="fa-solid fa-plus me-1" aria-hidden="true"></i>New</a>
+            </header>
+            <div class="cc-projects">
+                {% for row in project_health %}
+                <a href="{% url 'tasks:board' row.project.pk %}" class="cc-project">
+                    <span class="cc-project-icon" style="--accent: {{ row.project.color }};"><i class="fa-solid {{ row.project.icon }}" aria-hidden="true"></i></span>
+                    <span class="cc-project-name">{{ row.project.name }}</span>
+                    <span class="cc-progress cc-tone-{{ row.health.tone }}" aria-hidden="true"><span style="width: {{ row.health.score }}%"></span></span>
+                    <span class="cc-status cc-tone-{{ row.health.tone }}">{{ row.health.label }} · {{ row.health.score }}</span>
+                </a>
+                {% empty %}
+                <div class="cc-empty"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><p>No projects yet.</p><a href="{% url 'tasks:project_create' %}" class="btn btn-brand btn-sm">Create your first project</a></div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- Status -->
+        <section class="cc-card cc-span-4">
+            <header class="cc-card-head"><div><h3>Tasks by status</h3><p>All projects</p></div></header>
+            <div class="cc-chart"><canvas id="statusChart" aria-label="Tasks by status" role="img"></canvas></div>
+        </section>
+
+        <!-- Recent users -->
+        <section class="cc-card cc-span-8">
+            <header class="cc-card-head">
+                <div><h3>Recent users</h3><p>Newest people in your workspace</p></div>
+                <a href="{% url 'accounts:user_list' %}" class="cc-link">View all</a>
+            </header>
             <div class="table-responsive">
-                <table class="table align-middle mb-0">
-                    <thead class="text-muted small text-uppercase"><tr><th class="ps-4">User</th><th>Role</th><th>Email</th><th class="pe-4">Joined</th></tr></thead>
+                <table class="table cc-table align-middle mb-0">
+                    <thead><tr><th>User</th><th>Role</th><th>Email</th><th>Joined</th></tr></thead>
                     <tbody>
                         {% for u in users %}
                         <tr>
-                            <td class="ps-4"><div class="d-flex align-items-center gap-2"><img src="{{ u.avatar_url }}" alt="" class="avatar avatar-sm"><span class="fw-semibold">{{ u.display_name }}</span></div></td>
-                            <td><span class="chip soft-chip">{{ u.get_role_display }}</span></td>
-                            <td class="text-muted small">{{ u.email|default:"—" }}</td>
-                            <td class="pe-4 text-muted small">{{ u.date_joined|date:"M d, Y" }}</td>
+                            <td><div class="d-flex align-items-center gap-2"><img src="{{ u.avatar_url }}" alt="" class="avatar avatar-sm"><span class="fw-semibold">{{ u.display_name }}</span></div></td>
+                            <td><span class="cc-role-chip cc-chip-{{ u.role|lower }}">{{ u.get_role_display }}</span></td>
+                            <td class="cc-muted">{{ u.email|default:"—" }}</td>
+                            <td class="cc-muted text-nowrap">{{ u.date_joined|date:"M d, Y" }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-        </div>
-    </div>
+        </section>
 
-    <!-- Status doughnut -->
-    <div class="col-lg-5">
-        <div class="section-card h-100">
-            <div class="card-head"><h5><i class="fa-solid fa-chart-pie icon-tile" style="background:#0ea5e9"></i> All Tasks by Status</h5></div>
-            <div class="p-3" style="height: 250px;"><canvas id="statusChart"></canvas></div>
-        </div>
-    </div>
+        <!-- Category -->
+        <section class="cc-card cc-span-4">
+            <header class="cc-card-head"><div><h3>Tasks by category</h3><p>Where the work goes</p></div></header>
+            <div class="cc-chart"><canvas id="categoryChart" aria-label="Tasks by category" role="img"></canvas></div>
+        </section>
 
-    <!-- Project health -->
-    <div class="col-lg-7">
-        <div class="section-card h-100">
-            <div class="card-head"><h5><i class="fa-solid fa-heart-pulse icon-tile" style="background:#e11d48"></i> Project Health (All)</h5></div>
-            <div class="p-4 d-grid gap-3">
-                {% for row in project_health %}
-                <div>
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <a href="{% url 'tasks:board' row.project.pk %}" class="fw-semibold text-decoration-none text-body"><i class="fa-solid {{ row.project.icon }} me-2" style="color: {{ row.project.color }}"></i>{{ row.project.name }}</a>
-                        <span class="badge text-bg-{{ row.health.tone }}">{{ row.health.label }} · {{ row.health.score }}</span>
-                    </div>
-                    <div class="progress"><div class="progress-bar" style="width: {{ row.health.score }}%"></div></div>
-                </div>
-                {% empty %}<div class="empty-state"><i class="fa-solid fa-folder-open"></i><p>No projects.</p></div>{% endfor %}
-            </div>
-        </div>
-    </div>
-
-    <!-- Category -->
-    <div class="col-lg-5">
-        <div class="section-card h-100">
-            <div class="card-head"><h5><i class="fa-solid fa-layer-group icon-tile" style="background:#0d9488"></i> Tasks by Category</h5></div>
-            <div class="p-3" style="height: 250px;"><canvas id="categoryChart"></canvas></div>
-        </div>
-    </div>
-
-    <!-- Global activity -->
-    <div class="col-12">
-        <div class="section-card">
-            <div class="card-head"><h5><i class="fa-solid fa-wave-square icon-tile" style="background:#7c3aed"></i> System Activity</h5><a href="{% url 'tasks:activity' %}" class="btn btn-sm btn-soft">View all</a></div>
-            <div class="p-4"><div class="timeline">
+        <!-- Activity -->
+        <section class="cc-card cc-span-12">
+            <header class="cc-card-head">
+                <div><h3>Recent activity</h3><p>Everything happening across the workspace</p></div>
+                <a href="{% url 'tasks:activity' %}" class="cc-link">View all</a>
+            </header>
+            <ol class="cc-activity">
                 {% for a in recent_activity %}
-                <div class="timeline-item"><span class="dot bg-gradient-primary"><i class="fa-solid {{ a.icon }}"></i></span>
-                    <div><span class="fw-semibold">{{ a.actor.display_name }}</span> <span class="text-muted">{{ a.verb }}</span></div>
-                    <small class="text-muted">{{ a.created_at|naturaltime }}</small></div>
-                {% empty %}<div class="empty-state"><i class="fa-solid fa-bolt"></i><p>No activity yet.</p></div>{% endfor %}
-            </div></div>
-        </div>
+                <li>
+                    <span class="cc-activity-icon"><i class="fa-solid {{ a.icon }}" aria-hidden="true"></i></span>
+                    <p><strong>{{ a.actor.display_name }}</strong> {{ a.verb }}</p>
+                    <time datetime="{{ a.created_at|date:'c' }}">{{ a.created_at|naturaltime }}</time>
+                </li>
+                {% empty %}
+                <li class="cc-empty"><i class="fa-solid fa-bolt" aria-hidden="true"></i><p>No activity yet.</p></li>
+                {% endfor %}
+            </ol>
+        </section>
     </div>
 </div>
 

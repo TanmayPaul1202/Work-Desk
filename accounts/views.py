@@ -396,7 +396,27 @@ def signup(request):
     request.session.pop('pending_workspace_signup_token', None)
     return render(request, 'accounts/signup_confirmation.html', {
         'email': form.cleaned_data['email'],
+        'inbox': _webmail_link(form.cleaned_data['email']),
     })
+
+
+WEBMAIL_PROVIDERS = {
+    'gmail.com': ('Gmail', 'https://mail.google.com/'),
+    'googlemail.com': ('Gmail', 'https://mail.google.com/'),
+    'outlook.com': ('Outlook', 'https://outlook.live.com/mail/'),
+    'hotmail.com': ('Outlook', 'https://outlook.live.com/mail/'),
+    'live.com': ('Outlook', 'https://outlook.live.com/mail/'),
+    'yahoo.com': ('Yahoo Mail', 'https://mail.yahoo.com/'),
+    'icloud.com': ('iCloud Mail', 'https://www.icloud.com/mail/'),
+    'proton.me': ('Proton Mail', 'https://mail.proton.me/'),
+    'protonmail.com': ('Proton Mail', 'https://mail.proton.me/'),
+}
+
+
+def _webmail_link(email):
+    """A shortcut to the person's webmail for well-known providers, else None."""
+    provider = WEBMAIL_PROVIDERS.get(email.rsplit('@', 1)[-1].lower())
+    return {'name': provider[0], 'url': provider[1]} if provider else None
 
 
 def _render_signup(
