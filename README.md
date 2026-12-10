@@ -26,7 +26,7 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-Copy `.env.example` to `.env`. For local development, set `DJANGO_DEBUG=true` and provide a random `DJANGO_SECRET_KEY` and local `DJANGO_ALLOWED_HOSTS` (for example, `localhost,127.0.0.1`). SQLite is used unless `DATABASE_URL` is set.
+Copy `.env.example` to `.env`. You can also keep personal overrides in `.env.local`, which takes precedence over `.env`; variables set in the real environment override both. For local development, set `DJANGO_DEBUG=true` and provide a random `DJANGO_SECRET_KEY` and local `DJANGO_ALLOWED_HOSTS` (for example, `localhost,127.0.0.1`). SQLite is used unless `DATABASE_URL` is set. `manage.py test` always uses SQLite when `DATABASE_URL` only comes from `.env`/`.env.local`, so tests never touch a real database; set it in the environment to test against PostgreSQL.
 
 Initialize the database and start the server:
 

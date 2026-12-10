@@ -15,9 +15,19 @@ from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Local development can use an ignored .env file; deployed environment
-# variables take precedence because load_dotenv does not override by default.
+# Local development can use ignored .env and .env.local files. load_dotenv never
+# overrides a variable that is already set, so precedence is: real environment
+# variables (Vercel, Docker), then .env.local (personal overrides), then .env.
+_HOST_ENV_NAMES = frozenset(os.environ)  # set by the shell/host, not dotenv files
+RUNNING_TESTS = len(sys.argv) > 1 and sys.argv[1] == 'test'
+load_dotenv(BASE_DIR / '.env.local', override=False)
 load_dotenv(BASE_DIR / '.env', override=False)
+if RUNNING_TESTS and 'DATABASE_URL' not in _HOST_ENV_NAMES:
+    # A DATABASE_URL in .env/.env.local usually points at the real (often
+    # production) database; tests would create and drop a database there.
+    # Tests use SQLite unless DATABASE_URL is set in the environment itself,
+    # as CI does for its PostgreSQL run.
+    os.environ.pop('DATABASE_URL', None)
 
 def _env_bool(name, default=False):
     value = os.environ.get(name)
@@ -281,8 +291,22 @@ EMAIL_USE_TLS = _env_bool('DJANGO_EMAIL_USE_TLS', default=True)
 DEFAULT_FROM_EMAIL = os.environ.get('DJANGO_DEFAULT_FROM_EMAIL', 'WorkDesk <noreply@localhost>')
 CONTACT_EMAIL = os.environ.get('DJANGO_CONTACT_EMAIL', '').strip()
 PUBLIC_BASE_URL = os.environ.get('DJANGO_PUBLIC_BASE_URL', '').strip().rstrip('/')
-SUPABASE_URL = os.environ.get('SUPABASE_URL', '').strip().rstrip('/')
-SUPABASE_ANON_KEY = os.environ.get('SUPABASE_ANON_KEY', '').strip()
+
+
+def _first_env(*names):
+    for name in names:
+        value = os.environ.get(name, '').strip()
+        if value:
+            return value
+    return ''
+
+
+# Also accept the names in Supabase's "Connect" snippet for Next.js, which
+# people often paste as-is. Both values are public (URL and publishable key).
+SUPABASE_URL = _first_env('SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL').rstrip('/')
+SUPABASE_ANON_KEY = _first_env(
+    'SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+)
 if bool(SUPABASE_URL) != bool(SUPABASE_ANON_KEY):
     raise ImproperlyConfigured('SUPABASE_URL and SUPABASE_ANON_KEY must be configured together.')
 if SUPABASE_URL:
@@ -342,7 +366,7 @@ MESSAGE_TAGS = {
 
 # The test suite creates hundreds of users; real password hashing (deliberately
 # slow) dominated its run time. Only applies to `manage.py test`.
-if len(sys.argv) > 1 and sys.argv[1] == 'test':
+if RUNNING_TESTS:
     PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
     # .env is loaded for tests too; never let the suite write into a real
     # bucket by accident. Opt in with DJANGO_TEST_REMOTE_STORAGE=true (CI does,
